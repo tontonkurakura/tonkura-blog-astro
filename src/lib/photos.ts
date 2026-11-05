@@ -68,9 +68,14 @@ export async function getGalleryPhotos(): Promise<GalleryPhoto[]> {
       .map(([key, mod]) => ({ name: path.basename(key), image: mod.default }))
       .filter(({ name }) => name in meta)
       .map(async ({ name, image }) => {
+        /* **パスではなく中身を渡す。**exifr はパスを受けると自分で開き、
+           pick で必要な欄が揃った時点で閉じずに返す。Node 26 からは閉じ忘れが
+           例外になり、ビルドが落ちた（Vercel が Node 26 を選んだ回）。exifr は
+           2022 年から更新が無いので、こちらで readFile して閉じる側を持つ。 */
+        const buf = await fs.promises.readFile(path.resolve(PHOTOS_DIR, name));
         const e =
           ((await exifr
-            .parse(path.resolve(PHOTOS_DIR, name), {
+            .parse(buf, {
               pick: [
                 "DateTimeOriginal",
                 "Model",
