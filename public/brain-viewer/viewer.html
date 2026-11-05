@@ -16,6 +16,8 @@
     padding:13px 15px;backdrop-filter:blur(4px);font-size:13px}
   .lbl{font-size:12px;color:#93a6cf;margin:11px 0 5px}
   .lbl:first-child{margin-top:0}
+  /* ブロックの先頭の見出しは上の規則で余白が消えるので、ブロック側で持つ */
+  #ghostBlock,#bdBlock{margin-top:11px}
   .seg{display:flex;gap:6px}
   /* アトラスが 5 つになって 1 行に入らなくなった。**縮めずに折り返す。**
      flex:1 のまま詰めると、いちばん長い「血管支配」がボタンの中で 2 行に折れ、
@@ -63,10 +65,17 @@
   #tree::-webkit-scrollbar-thumb{background:#2b3550;border-radius:4px}
   /* 大分類は畳まない。左右で半分になるので、開いたまま出しても一覧に収まる。
      畳めるようにしていた頃は、目的の領域に届くまで毎回開く操作が要った。 */
-  .grp>.ghd{padding:7px 2px 3px;display:flex;align-items:center;gap:7px;
-    color:#cfe0ff;user-select:none;border-bottom:1px solid #232e47}
+  /* **見出しそのものが「この分類をまとめて選ぶ」の操作子。**分類ごとにボタンを
+     足すと一覧が操作子だらけになるので、もとから全分類に 1 つずつある見出しに
+     役目を持たせる。件数の欄が「3/17」に変わって、いくつ入っているか分かる。 */
+  .grp>.ghd{padding:7px 2px 3px;display:flex;align-items:center;gap:7px;width:100%;
+    color:#cfe0ff;user-select:none;border:0;border-bottom:1px solid #232e47;
+    background:none;font:inherit;text-align:left;cursor:pointer;border-radius:4px 4px 0 0}
+  .grp>.ghd:hover{color:#eaf1ff;background:#151d2e}
+  .grp>.ghd.on .g{color:#7fd0ff}
   .grp+.grp>.ghd{margin-top:6px}
   .grp>.ghd .n{color:#6f82a8;font-size:11px;margin-left:auto;font-variant-numeric:tabular-nums}
+  .grp>.ghd.on .n{color:#7fd0ff}
   #side{margin-bottom:8px}
   #side button{padding:5px 0 4px;font-size:12px}
   .rgn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;
@@ -77,6 +86,23 @@
   .rgn:disabled{opacity:.32;cursor:default}
   .rgn:disabled:hover{background:none;color:#c6d3ee}
   .rgn.on{background:#2b6fd6;color:#fff}
+  /* 名前で探す。該当行は黄の縁取り、それ以外は少し沈める（押せなくはしない）。
+     ↑↓/Enter で移る「いまの 1 件」は縁取りを太くする */
+  #findBox{position:relative;margin:8px 0 4px}
+  #find{box-sizing:border-box;width:100%;padding:5px 58px 5px 8px;font:inherit;font-size:12.5px;
+    color:#e8eefc;background:#0e1524;border:1px solid #2b3550;border-radius:6px;outline:none}
+  #find:focus{border-color:#5aa0ff}
+  #find::placeholder{color:#5d6f92}
+  #findN{position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    font-size:11px;color:#8fa3cc;font-variant-numeric:tabular-nums;pointer-events:none}
+  #findN.none{color:#e0886f}
+  #tree.finding .rgn:not(.hit){opacity:.45}
+  #tree.finding .rgn:disabled:not(.hit){opacity:.2}
+  .rgn.hit{box-shadow:0 0 0 1px #e8c44a inset}
+  .rgn.hit.cur{box-shadow:0 0 0 2px #ffd84d inset}
+  .rgn mark{background:none;color:#ffd84d;font-weight:600}
+  .rgn.on mark{color:#fff3b0}
+  .grp>.ghd.hit .g{color:#ffd84d}
   .sw{width:12px;height:12px;border-radius:3px;flex-shrink:0;
     box-shadow:0 0 0 1px rgba(255,255,255,.22) inset}
   /* ライセンスと注意事項の入口。右下に小さく置く。囲みは当たり判定を持たない
@@ -123,25 +149,69 @@
   .tip .ja .sw{width:14px;height:14px;border-radius:4px}
   .tip .en{font-size:13px;color:#9ab0df;margin-top:3px}
   .tip .gp{font-size:12px;color:#8b9dc0;margin-top:7px}
-  /* 繋ぐ皮質領域。数が多いので折り返し、高さを抑えて溢れたら中でスクロールする。
-     パネルは脳の上に並ぶので、伸びると脳を覆う。 */
-  /* **幅を明示する。**パネルの幅は中身のいちばん長い行で決まるので、名前を
-     並べただけだと横に伸びきり、帯に収まらず「詰めた表示」に落ちて名前ごと
-     消える（実際にそうなった）。折り返す幅をここで決める。 */
-  .tip .cn{font-size:11px;color:#9ab0df;margin-top:7px;line-height:1.5;
-    white-space:normal;max-width:230px;max-height:66px;overflow:auto}
-  .tip .cn b{display:block;color:#8b9dc0;font-weight:600;margin-bottom:2px}
   /* 選択のパネルは領域ごとに 1 枚で、脳の上に横へ並べる。並びきらないときは
      この順で削る: 英語名と大分類を落とす -> 名前を小さくする。 */
-  .tip.c1 .en,.tip.c1 .gp,.tip.c1 .cn,
-  .tip.c2 .en,.tip.c2 .gp,.tip.c2 .cn{display:none}
+  .tip.c1 .en,.tip.c1 .gp,
+  .tip.c2 .en,.tip.c2 .gp{display:none}
   .tip.c2{white-space:normal}          /* ここまで詰めたら、長い名前は折り返す */
   .tip.c2 .ja{font-size:15px;gap:7px}
   .tip.c2 .ja .sw{width:11px;height:11px}
+  /* 凡例。札が並びきらない数まで選んだら、引き出し線をやめてここに一覧する。
+     数十行になるので段組みにし、高さを抑えて中でスクロールさせる。
+     **`white-space` を戻す。**`.tip` は nowrap なので、そのままだと長い名前で
+     段が伸びきる。 */
+  /* **段組み（`column-*`）は使わない。**高さを抑えると、CSS の段組みは縦ではなく
+     **横へ溢れる**ので、凡例の下に横スクロールバーが出る（実際に出た）。
+     grid なら列は幅で決まり、溢れるのは下だけになる。 */
+  #legend{white-space:normal;padding:9px 13px 10px;max-height:32vh;
+    overflow-y:auto;overflow-x:hidden;pointer-events:auto;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+    gap:2px 14px;align-content:start}
+  #legend .hd{font-size:11px;color:#8b9dc0;margin-bottom:4px;grid-column:1/-1}
+  #legend .r{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#eaf1ff;
+    line-height:1.5}
+  #legend .r .sw{width:11px;height:11px;border-radius:3px;flex:0 0 auto}
   /* 選択のパネルはホバーのものと同じ見た目。留まるかどうかだけが違う */
-  #clearSel{display:none;margin-left:auto;cursor:pointer;font:inherit;font-size:11px;
+  #selAll,#clearSel{cursor:pointer;font:inherit;font-size:11px;
     color:#cfe0ff;background:#25314c;border:1px solid #3b4a6b;border-radius:5px;padding:2px 7px}
-  #clearSel:hover{background:#2f3d5e}
+  #selAll:hover,#clearSel:hover{background:#2f3d5e}
+  #selAll{margin-left:auto}
+  /* セット。選択をまとめて覚えておき、押すと呼び戻す（プレゼン用） */
+  /* 画面の下端の中央。左右のパネル（幅 250px 前後）には掛からない幅に抑える */
+  #sets{position:fixed;left:290px;right:290px;bottom:14px;z-index:10;
+    display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 10px;
+    pointer-events:none}
+  #sets>*{pointer-events:auto}
+  #sets .chip{position:relative;display:inline-flex;max-width:100%}
+  #sets button{cursor:pointer;font:inherit;font-size:13px;color:#e8eefc;
+    background:rgba(24,32,50,.92);border:1px solid #3b4a6b;border-radius:8px;padding:6px 12px;
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #sets button:hover{background:#2f3d5e}
+  #sets button.on{background:#2a6fd6;border-color:#5aa0ff;color:#fff}
+  #sets button small{color:#8b9dc0;font-size:10.5px;margin-left:5px}
+  #sets button.on small{color:#dbe7ff}
+  /* 消す印。**名前のボタンの右上に重ねる**（横に並べると、押し間違えやすい） */
+  #sets .chip .x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;padding:0;
+    border-radius:50%;font-size:11px;line-height:16px;text-align:center;
+    color:#cfd9ee;background:#3a4560;border:1px solid #56627f}
+  #sets .chip .x:hover{background:#c0392b;border-color:#e0675a;color:#fff}
+  #sets #setSave{border-style:dashed;background:rgba(16,21,33,.7);color:#cfe0ff}
+  #sets #setSave:disabled,#sets .io:disabled{opacity:.4;cursor:default}
+  /* 書き出し・読み込みは脇役なので小さく、枠も付けない */
+  #sets .io{background:none;border-color:transparent;color:#8b9dc0;font-size:12px;padding:6px 6px}
+  #sets .io:hover:not(:disabled){color:#cfe0ff;background:none;text-decoration:underline}
+  /* 狭い画面では下のバーの 1 行目。折り返さず横に流す。上に × の分の余白を取る */
+  #bar #sets{position:static;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;
+    padding:8px 8px 0 0;gap:12px;scrollbar-width:none}
+  /* スクロールバーは出さない（指で横に流せる）。出すとバーの高さを食う */
+  #bar #sets::-webkit-scrollbar{display:none}
+  #bar #sets button{font-size:14px;min-height:36px;padding:0 12px;border-radius:9px}
+  #bar #sets .chip{flex:0 0 auto;max-width:70vw}
+  #bar #sets #setSave{flex:0 0 auto;min-height:36px}
+  /* `#bar #sets button` のほうが詳細度が高いので、× の寸法を打ち消し直す */
+  #bar #sets .chip .x{min-height:0;width:20px;height:20px;padding:0;font-size:12px;
+    line-height:18px;border-radius:50%}
+  #clearSel{display:none}
   #clearSel.on{display:inline-block}
   #load{position:fixed;inset:0;display:grid;place-items:center;background:#0a0d14;z-index:100;
     transition:opacity .35s ease}
@@ -216,6 +286,8 @@
   body.narrow #panel{overflow-y:auto}
   body.narrow #list{max-height:76vh;font-size:14px}
   body.narrow .rgn{font-size:15px;padding:7px 6px 7px 10px}
+  /* iOS は 16px 未満の入力欄に触れると画面を拡大する */
+  body.narrow #find{font-size:16px;padding-top:7px;padding-bottom:7px}
   body.narrow #bar{display:flex}
   @media (prefers-reduced-motion:reduce){
     body.narrow #list, body.narrow #panel{transition:none}
@@ -266,6 +338,18 @@
 
   <!-- 立体モードだけの操作。断面モードでは丸ごと隠す -->
   <div id="solidCtl" style="display:none">
+  <!-- 参照断面。**線維がどこを通るかの手掛かり。**背景の脳は透かしてあるので
+       形は分かっても場所が読めない。MRI を 1 枚立てると、そこが手掛かりになる。
+       面を選ぶと断面の面そのものが変わるので、位置スライダーは**移動**させて使う。 -->
+  <div class="lbl" id="refLbl">参照断面</div>
+  <div class="seg" id="ref">
+    <button data-r="none" class="on">なし</button>
+    <button data-r="sagittal">矢状</button>
+    <button data-r="coronal">冠状</button>
+    <button data-r="axial">軸位</button>
+  </div>
+  <div id="refPos"></div>
+
   <div class="lbl">半割</div>
   <div class="seg" id="half">
     <button data-h="both" class="on">両側<small>Both</small></button>
@@ -284,16 +368,22 @@
 
   <!-- 選択していない領域の濃さ。**立体モードで選択中にだけ効く**ので、ここに置く。
        アトラスの下に置いていたときは、断面モードでも出て何も起きなかった。 -->
+  <!-- 背景の脳の濃さ。**トラクトでだけ出る**（背景を敷くのはトラクトだけ） -->
+  <div id="bdBlock" style="display:none">
+    <div class="lbl row"><span>背景の脳の濃さ</span><span class="val" id="bv">20%</span></div>
+    <input type="range" id="bdOp" min="0" max="100" step="1" value="20">
+  </div>
   <div id="ghostBlock">
-    <div class="lbl row"><span>選択外の濃さ</span><span class="val" id="gv">20%</span></div>
-    <input type="range" id="ghost" min="0" max="100" step="1" value="20">
+    <div class="lbl row"><span>選択外の濃さ</span><span class="val" id="gv">100%</span></div>
+    <input type="range" id="ghost" min="0" max="100" step="1" value="100">
+  </div>
   </div>
 
-  <!-- 繋ぐ皮質領域の名前。トラクトグラフィーでだけ出る -->
-  <div class="seg" id="cConnRow" style="display:none">
-    <button id="cConn" class="on">繋ぐ領域の名前</button>
-  </div>
-  </div>
+  <!-- 選んだ領域の札・引き出し線・凡例を出すか。**断面と立体の両方に効く**ので
+       #sliceCtl / #solidCtl の外に置く。切ると、選んだ領域が光っているだけの
+       図になる。選択そのもの（一覧の印・件数・光り方）は変えない。 -->
+  <div class="lbl">選択の表示</div>
+  <div class="seg"><button id="cTips" class="on">名前と引き出し線</button></div>
 </div>
 
 <div id="list">
@@ -308,7 +398,10 @@
   </div>
   <div id="atlasMsg"></div>
 
-  <div class="lbl" style="margin:11px 0 4px;display:flex;align-items:center">領域<button
+  <!-- 「全部選ぶ」は**いま一覧に出ているぶん**（＝選んでいる側）が対象。
+       分類ごとの操作子は増やさない——見出しを押すとその分類がまとまって入る。 -->
+  <div class="lbl" style="margin:11px 0 4px;display:flex;align-items:center;gap:6px">領域<button
+    id="selAll" type="button">全部選ぶ</button><button
     id="clearSel" type="button">選択を解除</button></div>
   <!-- 左右はここで切り替える。一覧の中では「左」「右」を頭に付けない -->
   <div class="seg" id="side">
@@ -317,8 +410,23 @@
   </div>
   <!-- 大分類の系統。2 つ持つアトラス（機能的領域）でだけ出る -->
   <div class="seg" id="grouping" style="display:none"></div>
+  <!-- 名前で探す。**選ばない**——一覧の中で該当する行を光らせ、そこまで
+       スクロールするだけ。押すかどうかは利用者が決める -->
+  <div id="findBox"><input id="find" type="search" autocomplete="off" spellcheck="false"
+    placeholder="名前で探す（例: V1, 44, 視覚）" aria-label="一覧から領域名を探す"><span
+    id="findN"></span></div>
   <div id="tree"></div>
 </div>
+
+<!-- セット登録。**いまの選択を名前を付けて覚え、押すと呼び戻す。**プレゼンで同じ
+     組み合わせを何度も見せるため。ブラウザ（localStorage）に保存する。
+     画面の下端の中央に置く（狭い画面では下のバーの 1 行目へ**移動**する） -->
+<div id="sets"><button id="setSave" type="button" disabled
+  title="いまの選択をセットとして登録">＋ セット登録</button><button id="setExport"
+  class="io" type="button" title="セットをファイルに書き出す（別の端末へ持っていくため）"
+  disabled>書き出し</button><button id="setImport" class="io" type="button"
+  title="書き出したファイルからセットを読み込む">読み込み</button><input
+  id="setFile" type="file" accept=".json,application/json" hidden></div>
 
 <!-- 狭い画面のときだけ出る下のバー。#mode と #posBlock は
      ここへ「移動」する（複製しない。2 つあると必ず片方が古くなる） -->
@@ -347,55 +455,87 @@
 
     <h3>ご利用にあたって</h3>
     <ul>
-      <li><b>診断や臨床判断の材料には使用しないでください。</b>教育と参照を目的としています。</li>
-      <li>表示している MRI は、公開されている標準脳（MNI152）です。</li>
-      <li>領域の区分は自動処理（FastSurfer）の結果で、個々の症例に当てはまるものではありません。</li>
-      <li>機能的領域（Glasser）は標準脳の表面へ写したもので、個人の機能局在ではありません。</li>
+      <li><b>本ビューアは教育と参照を目的としています。診断・治療の判断には
+          使用しないでください。</b></li>
+      <li>本ビューアが表示するのは、標準脳に公開アトラスを当てはめた区分です。
+          MRI は公開されている標準脳（MNI152）で、解剖学領域・機能的領域・血管支配・
+          白質線維は、公開アトラスや自動処理の結果を同じ標準脳へ当てはめたものです。</li>
+      <li>区分の境界にも血管や線維の走行にも個人差があり、病変があればさらに変わります。
+          <b>個々の症例の解剖と一致することを保証するものではありません。</b></li>
       <li>左右の向きは neurological（画像の左が患者の左）です。</li>
     </ul>
 
     <h3>データと出典</h3>
     <table>
       <tr><th>MRI（標準脳）</th>
-          <td>MNI152（Connectome Workbench 由来の平均脳）<br>各配布元の条件に従います</td></tr>
+          <td>MNI 空間の平均脳（Connectome Workbench が書き出した頭蓋剥離済みの画像）<br>
+              Human Connectome Project 由来のものとして、
+              <a href="https://www.humanconnectome.org/study/hcp-young-adult/document/wu-minn-hcp-consortium-open-access-data-use-terms"
+                 target="_blank" rel="noopener noreferrer">WU-Minn HCP Open Access Data Use Terms</a>
+              に従って再配布しています</td></tr>
       <tr><th>解剖学領域</th>
-          <td>DKT 分割（FreeSurfer / FastSurfer）。マクロはこれを脳葉などへまとめたもの<br>
-              各配布元の条件に従います</td></tr>
+          <td>DKT 分割。区分の推定は
+              <a href="https://github.com/Deep-MI/FastSurfer" target="_blank"
+                 rel="noopener noreferrer">FastSurfer</a>（Apache License 2.0）、
+              定義は <a href="https://doi.org/10.3389/fnins.2012.00171" target="_blank"
+                 rel="noopener noreferrer">Klein &amp; Tourville 2012</a><br>
+              <a href="https://surfer.nmr.mgh.harvard.edu/fswiki/FreeSurferSoftwareLicense"
+                 target="_blank" rel="noopener noreferrer">FreeSurfer Software License</a>
+              （研究目的。臨床応用は推奨されていません）<br>
+              マクロはこれを脳葉などへまとめたものです</td></tr>
       <tr><th>機能的領域</th>
           <td><a href="https://doi.org/10.1038/nature18933" target="_blank"
                  rel="noopener noreferrer">HCP-MMP1</a>（Glasser 分割・180 領域 × 左右）<br>
+              区分そのものは WU-Minn HCP Open Access Data Use Terms<br>
               表面版は <a href="https://doi.org/10.6084/m9.figshare.3498446" target="_blank"
-                 rel="noopener noreferrer">fsaverage への投影</a>（Mills K, 2016）<br>
-              各配布元の条件に従います</td></tr>
+                 rel="noopener noreferrer">fsaverage への投影</a>（Mills K, 2016）・
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank"
+                 rel="noopener noreferrer">CC BY 4.0</a></td></tr>
       <tr><th>血管支配領域</th>
           <td><a href="https://github.com/Chin-Fu-Liu/Arterial_Atlas" target="_blank"
                  rel="noopener noreferrer">JHU Arterial Atlas</a>（Level 1・32 領域）<br>
               <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank"
                  rel="noopener noreferrer">CC BY-SA 4.0</a></td></tr>
+      <tr><th>トラクトグラフィー</th>
+          <td><a href="https://brain.labsolver.org/hcp_trk_atlas.html" target="_blank"
+                 rel="noopener noreferrer">HCP1065 Tractography Atlas</a>（Yeh 2022・1065 例の平均・87 本）<br>
+              <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank"
+                 rel="noopener noreferrer">CC BY-SA 4.0</a>。
+              HCP 由来のため上記 Data Use Terms の謝辞も必要です</td></tr>
       <tr><th>3D 描画</th>
           <td><a href="https://threejs.org/" target="_blank"
                  rel="noopener noreferrer">three.js</a> r163（同梱・無改変）<br>MIT License</td></tr>
     </table>
     <p class="cite">
-      血管支配領域の断面画像と 3D モデルは JHU Arterial Atlas から派生したもので、
-      CC BY-SA 4.0 が継承されます。<br>
+      <b>継承されるライセンス。</b>血管支配領域の断面画像と 3D モデルは JHU Arterial Atlas から、
+      トラクトグラフィーの 3D モデルは HCP1065 Tractography Atlas から派生したもので、
+      どちらも CC BY-SA 4.0 が継承されます。<br><br>
+      <b>Human Connectome Project の謝辞。</b>
+      Data were provided [in part] by the Human Connectome Project, WU-Minn Consortium
+      (Principal Investigators: David Van Essen and Kamil Ugurbil; 1U54MH091657) funded by
+      the 16 NIH Institutes and Centers that support the NIH Blueprint for Neuroscience Research;
+      and by the McDonnell Center for Systems Neuroscience at Washington University.<br><br>
       Liu C-F, et al. <i>Digital 3D Brain MRI Arterial Territories Atlas.</i>
       Scientific Data 10, 74 (2023). © 2021 The Johns Hopkins University<br>
       Glasser MF, et al. <i>A multi-modal parcellation of human cerebral cortex.</i>
-      Nature 536, 171–178 (2016)
+      Nature 536, 171–178 (2016)<br>
+      Yeh F-C. <i>Population-based tract-to-region connectome of the human brain and its
+      hierarchical topology.</i> Nature Communications 13, 4933 (2022)<br>
+      Klein A, Tourville J. <i>101 labeled brain images and a consistent human cortical
+      labeling protocol.</i> Frontiers in Neuroscience 6, 171 (2012)
     </p>
   </div>
 </div>
 
 <!-- 引き出し線。色の線の下に黒い線を敷いて、断面のどんな色の上でも見えるようにする -->
 <svg id="lead">
-  <line id="loS" stroke="rgba(0,0,0,.55)" stroke-width="4" stroke-linecap="round"/>
-  <line id="lnS" stroke="#7fd0ff" stroke-width="1.8" stroke-linecap="round"/>
   <line id="loH" stroke="rgba(0,0,0,.55)" stroke-width="4" stroke-linecap="round"/>
   <line id="lnH" stroke="#7fd0ff" stroke-width="1.8" stroke-linecap="round"/>
   <circle id="leaddot" r="3.4" fill="none" stroke="#7fd0ff" stroke-width="1.8"/>
 </svg>
 <div id="tipS" class="tip sel"></div>
+<!-- 選択が札で並びきらない数になったときの凡例。札と入れ替わりで出る -->
+<div id="legend" class="tip"></div>
 <div id="tipH" class="tip"></div>
 
 <!-- three.js は同梱する（vendor/three、0.163.0 を固定）。CDN から読むと、
@@ -458,6 +598,9 @@ const IDX = { x:0, y:1, z:2 };
 const noCache = { cache: 'no-cache' };
 const meta = await (await fetch(`${ROOT}/slice_metadata.json`, noCache)).json();
 const labels = await (await fetch('labels.json', noCache)).json();
+/* 一覧の並び（= 生成側の宣言順）。凡例をこの順に並べるために使う。押した順に
+   並べると、同じものを選び直すたびに行が動いて追えない。 */
+const LABEL_ORDER = new Map(Object.keys(labels).map((k, i) => [k, i]));
 
 /* 左右に分かれてはいるが、実体が 1 つの領域（脳底動脈）。生成側が `merge` を
    付けている。メッシュのノードと LUT の対応を崩さないよう、キーは左右のまま
@@ -807,7 +950,10 @@ const NARROW = matchMedia('(max-width: 640px)');
 
    透かしすぎると周りの区切りが読めず、濃すぎると選んだ領域が隠れる。固定の
    正解が無いので `#ghost` で 0〜100% を動かせる。ここにあるのは初期値。 */
-const GHOST_DEFAULT = 0.20;
+/* **既定は 100%（透かさない）。**周りは明るさ 30% に落とすだけで、選んだ領域が
+   光って見える。以前は機能的領域だけ既定 20% で透かしていた（2026-10-02 に変更）。
+   下げると半透明になる。効き方は全アトラス共通。 */
+const GHOST_DEFAULT = 1;
 /* **面の裏表では解決しない。**最初「裏面だけ描けば手前の壁が消える」と考えたが、
    視点が右にあるとき左半球のトラクトは反対側の半球の壁越しに見ることになる。
    どちらの面を残しても、間に 1 枚以上入る。
@@ -821,17 +967,48 @@ const GHOST_DEFAULT = 0.20;
 /* これ以下は「消す」として扱う。0 に張り付いたまま `Raycaster` に拾わせない */
 const GHOST_HIDE = 0.02;
 
-/* 透かしが効くアトラスか。効かないところでは操作子も出さない */
+/* 参照断面を立てているか。**立体モードでだけ意味がある。** */
+function refOn(){
+  return state.mode === 'solid' && state.ref !== 'none'
+      && !!(ATLASES[state.atlas] && ATLASES[state.atlas].refSlice);
+}
+
+/* 透かしが効くアトラスか。効かないところでは操作子も出さない。
+   **線維以外の全アトラス。**以前は機能的領域（focusGhost）だけだったが、既定を
+   100% にしたので、他のアトラスでも下げられないと元の見え方に戻せない。
+   線維は「選択＝表示」で、選択外はそもそも出ていない。 */
 function ghostAtlas(){
-  return !!(ATLASES[state.atlas] && ATLASES[state.atlas].focusGhost);
+  return !!(ATLASES[state.atlas] && !ATLASES[state.atlas].tracts);
+}
+
+/* 選択外を灰色に潰すか。**ネットワークだけ。**7 つの塊はどれも強い色を持って
+   いるので、薄くしただけでは選んだ 1 つが他の 6 つに埋もれる。色を捨てれば、
+   色が付いているのは選んだネットワークだけになる（トラクトの背景と同じ考え方）。
+   機能的領域（360 区分）には掛けない——あちらは隣の区分との位置関係で読むので、
+   周りの色が消えると手掛かりごと消える。 */
+function greyAtlas(){
+  return !!(ATLASES[state.atlas] && ATLASES[state.atlas].focusGrey);
+}
+
+/* **濃さはアトラスごとに覚える。**既定はどれも 100%（GHOST_DEFAULT）だが、
+   機能的領域は脳溝の内側を探すので薄く、ネットワークは脳の形を残したいので濃く
+   使う。同じ値を共有すると、系統を切り替えるたびにどちらかが使いものにならない。
+   利用者がつまみを動かしたら、その値をそのアトラスのものとして覚える。
+   アトラスごとに既定を変えたいときは ATLASES[...].ghostDefault で宣言できる。 */
+const ghostBy = new Map();
+function ghostOf(a){
+  if (!ghostBy.has(a))
+    ghostBy.set(a, (ATLASES[a] && ATLASES[a].ghostDefault) ?? GHOST_DEFAULT);
+  return ghostBy.get(a);
 }
 
 const state = { plane: (Q.get('plane')||'axial'), mode: (Q.get('mode')||'slice'),
                 atlas: (Q.get('atlas')||'macro'), side:'L',
-                conn:true,                         // 繋ぐ領域の名前をパネルに出すか
-                ghost:GHOST_DEFAULT,               // 選択していない領域の不透明度
+                ghost:GHOST_DEFAULT,               // 選択していない領域の不透明度（ghostBy が持ち主）
                 half:'both', scope:'all',          // 立体モードの見せ方
+                ref:'none',                        // 立体モードで立てる参照断面
                 overlay:true, cut:true,            // 重ね方（操作子の状態）
+                tips: Q.get('tips') !== '0',       // 選択の札・引き出し線・凡例を出すか
                 world:{x:0,y:0,z:0}, clip:true };  // clip は cut の実効値
 
 /* Glasser は皮質だけのアトラスなので、皮質以外は DKT と同じ見出しで並べる。
@@ -871,7 +1048,7 @@ const ATLASES = {
      モデル・別の断面画像で、DMN なら DMN が 1 つの塊・1 つの色で出る。
      畳まずに色だけ揃えると、塊の内側に 360 区分の境界が残る（マクロと同じ理屈）。 */
   glasser: { name:'機能的領域', model:'brain_glasser.glb', focusGhost:true,
-             pair:'network', pairLabel:['解剖','ネットワーク'],
+             pair:'network', pairLabel:['皮質区分','ネットワーク'],
              groups:[
                '一次視覚野','早期視覚野','背側視覚路','腹側視覚路','MT+ 複合体',
                '体性感覚・運動野','中心傍小葉・中部帯状回','運動前野','後弁蓋部',
@@ -882,8 +1059,8 @@ const ATLASES = {
   /* ネットワーク。アトラスのボタンには出さない（機能的領域の「系統」から入る）。
      配色は Yeo 2011 の慣例に合わせてあるので、色だけで読める。 */
   network: { name:'機能的領域（ネットワーク）', model:'brain_network.glb',
-             hidden:true, focusGhost:true,
-             pair:'glasser', pairLabel:['解剖','ネットワーク'], pairOn:1,
+             hidden:true, focusGhost:true, focusGrey:true,
+             pair:'glasser', pairLabel:['皮質区分','ネットワーク'], pairOn:1,
              groups:['ネットワーク', ...GLASSER_SUB] },
   /* 白質線維。**このアトラスだけ性質が違う。**
      - 線維束は重なるのでラベルボリュームが無い。断面は解剖（DKT）のものを流用し、
@@ -893,11 +1070,19 @@ const ATLASES = {
   /* トラクトグラフィーは立体だけ。断面は出さない（線維は断面に色を持たないので、
      切っても切り口に何も出ず、板が邪魔になるだけ）。背景に解剖のモデルを
      薄く出して、選んだトラクトを不透明でその上に重ねる。 */
-  /* 背景は Glasser にする。**マクロではない。**繋がる皮質領域を光らせるとき、
-     背景と光らせる面が同じメッシュでないと、同じ場所に 2 枚の面が重なって
-     描画順が定まらない。同じモデルの中で「薄いか濃いか」を切り替えれば起きない。 */
+  /* 背景はマクロ。**既定のアトラスなので、たいていもう読んである。**背景は色を
+     捨てて灰色に潰すから、区分の細かさは見た目に出ない。Glasser を借りていた
+     時期があるが、あれは繋ぎ先の皮質を同じモデルの中で濃く塗るためで、その機能を
+     外したいまは 8.8MB を余分に読むだけになる（docs/archive/tract-connects.md）。 */
+  /* 背景に出すのは**外殻だけ**。白質・脳室・基底核・視床・深部の辺縁系を落とす。
+     透かした面は重なるほど靄になるので、層を減らすほうが形が読める。 */
+  /* 参照断面を立てられる。線維は断面に色を持たないので、出るのは MRI だけ。 */
   tract: { name:'トラクトグラフィー', model:'brain_tract.glb', tracts:true,
-           solidOnly:true, backdrop:'glasser', labelAtlas:'dkt',
+           solidOnly:true, backdrop:'macro', labelAtlas:'dkt', refSlice:true,
+           backdropSkip: /-wm$|-ventricle$|-basal$|-dienceph$|-limbic_deep$/,
+           /* 半割は**背景の脳**に掛ける（トラクトは左右どちらも出したまま）。
+              線維が片側の半球のどこを通るかを、反対側の脳に遮られずに見るため */
+           halfOnBackdrop:true,
            groups:['連合線維','投射線維','交連線維','小脳','脳神経'] },
 };
 
@@ -909,6 +1094,11 @@ const ATLASES = {
    初期化の順が少し変わるだけで TDZ に落ちて、読み込みが 0% のまま黙って止まる。
    同じことを一度踏んでいる（DECISIONS の「モジュール内の const」）。 */
 function labelAtlasOf(a){ return (ATLASES[a] && ATLASES[a].labelAtlas) || a; }
+
+/* 最初のアトラスにも濃さを効かせる。**ATLASES より後で呼ぶこと。**
+   `ghostOf` は ATLASES を読むので、前に置くと TDZ に落ちて読み込みが黙って止まる。
+   `setAtlas` にだけ書くと、`?atlas=network` で開いた経路で既定のままになる。 */
+state.ghost = ghostOf(state.atlas);
 
 /* 対になるアトラス（機能的領域 ⇄ ネットワーク）。**並べ替えではなく入れ替え。**
    実体が別（別のモデル・別の断面画像）なので、setAtlas に任せる。 */
@@ -962,7 +1152,8 @@ function showSlice(p, w){
     readLabelTile(e, i);
     computeAnchors();
     if (hovered) setHover(null);
-    sliceMesh.visible = state.mode !== 'solid';   // 立体モードでは読めても出さない
+    // 立体モードでは出さない。**ただし参照断面を立てているときは出す**
+    sliceMesh.visible = state.mode !== 'solid' || refOn();
   };
   /* 両方揃ってから貼る。T1 だけを見て put() を呼ぶと、アトラスを切り替えた
      直後（T1 は読み終わっていてラベルはこれから）に put() が空振りし、
@@ -1013,6 +1204,22 @@ async function ensureModel(atlas){
   const m = { root: gltf.scene, meshByName: new Map(), mats: [] };
   const tr = !!(ATLASES[atlas] && ATLASES[atlas].tracts);
   m.root.traverse(o=>{
+    /* **白質線維だけ面ではなく線で持っている**（brainslice/streamlines.py が
+       streamline をそのまま glTF の LINES で書く）。線には面が無いので陰影が
+       付かない。色をそのまま出す LineBasicMaterial にして、他は面と同じに扱う
+       （meshByName に入れる・トラクトは既定で隠す・クリップ平面を渡す）。 */
+    if (o.isLine) {
+      const c = o.material && o.material.color;
+      o.material = new THREE.LineBasicMaterial({
+        color: c ? c.clone() : new THREE.Color(0xaabbcc),
+        clippingPlanes: state.clip ? [clip] : [],
+        transparent:false, opacity:1
+      });
+      if (tr) o.visible = false;
+      m.mats.push(o.material);
+      if (o.name) m.meshByName.set(o.name, o);
+      return;
+    }
     if(!o.isMesh) return;
     const src = o.material;
     /* transparent:true にすると three.js は不透明でも半透明キューに回し、
@@ -1046,17 +1253,49 @@ async function ensureModel(atlas){
    モデルは models に持っているものをそのまま借りる。マテリアルを書き換えるので、
    **借りるのをやめるときに必ず戻す。**戻さないと、次にそのアトラスを選んだとき
    脳全体が半透明のままになる。 */
-const CONNECT_OPACITY = 0.50;    // 繋ぎ先の皮質。地の 0.10 とトラクトの 1.0 の中間
-/* **地の脳は色を捨てて灰色にする。**背景に使う Glasser は 360 色を持っているので、
-   そのまま薄くすると色のまだらになり、トラクトと繋ぎ先のコントラストを食う。
-   色が付いているのは「選んだトラクト」と「その繋ぎ先」だけ、という状態にする。 */
+/* **地の脳は色を捨てて灰色にする。**そのまま薄くすると領域の色がまだらに残り、
+   トラクトとのコントラストを食う。色が付いているのは「選んだトラクト」だけ、
+   という状態にする。 */
 const GHOST_COLOR = 0xaebdd6;
-/* トラクトの背景。**こちらは動かさない。**弓状束を出して見比べて決めた値で、
+/* トラクトの背景。弓状束を出して見比べて決めた値で、
    0.42 では束が完全に隠れ、0.16 では形が読めず、0.10 で形がはっきり出た。
    選択の透かし（`state.ghost`）とは役割が違うので、同じつまみに繋がない。 */
-const GHOST_OPACITY = 0.10;
-const tmpCol = new THREE.Color(), tmpHSL = { h: 0, s: 0, l: 0 };
+/* 0.10 から 0.20 へ。**内側の層を落としたぶん濃くできる。**全部の層を出したまま
+   濃くすると、入れ子の面が重なって脳が乳白色の靄になるだけで、形は読めない
+   （0.25 / 0.40 で実測した）。これは初期値で、`#bdOp` で動かせる。
+   **手前の 1 枚だけを描く案（深度の分身）は試して戻した**（DECISIONS 55）。 */
+const GHOST_OPACITY = 0.20;
+/* ネットワークで選択外を潰す灰色。**色オブジェクトで持つ。**`setHex().multiplyScalar()`
+   だと sRGB からの変換が挟まるので、`getHex()` で読み返しても同じ値にならず、
+   検査から見分けが付かない。 */
+const GREY_OFF = new THREE.Color(GHOST_COLOR).multiplyScalar(0.55);
 let backdropAtlas = null;
+/* 背景の濃さ。**利用者が `#bdOp` で動かせる。**初期値は GHOST_OPACITY */
+let backdropOpacity = GHOST_OPACITY;
+
+/* 背景のどのメッシュを出すか。外殻だけ（backdropSkip）にしたうえで、
+   **半割はここで効かせる**（halfOnBackdrop）。左右は labels.json の side で見る。
+   正中のもの（脳幹など。side が L/R でない）は残す */
+function applyBackdropVisibility(){
+  const m = backdropAtlas && models.get(backdropAtlas);
+  if (!m) return;
+  const A = ATLASES[state.atlas] || {};
+  const skip = A.backdropSkip;
+  const half = A.halfOnBackdrop && state.mode === 'solid' ? state.half : 'both';
+  for (const [name, o] of m.meshByName) {
+    const side = labels[name] && labels[name].side;
+    o.visible = !(skip && skip.test(name))
+      && !(half !== 'both' && (side === 'L' || side === 'R') && side !== half);
+  }
+}
+
+/* 背景の濃さを当てる。0% は消す */
+function applyBackdropOpacity(){
+  const m = backdropAtlas && models.get(backdropAtlas);
+  if (!m) return;
+  for (const x of m.mats) if (x.userData.ghost) x.opacity = backdropOpacity;
+  m.root.visible = backdropOpacity > GHOST_HIDE;
+}
 
 function setBackdrop(atlas){
   if (backdropAtlas && models.has(backdropAtlas)) {
@@ -1076,56 +1315,18 @@ function setBackdrop(atlas){
   m.mats.forEach(x => {
     if (!x.userData.base) x.userData.base = x.color.clone();
     x.color.setHex(GHOST_COLOR);
-    x.transparent = true; x.opacity = GHOST_OPACITY; x.depthWrite = false;
+    x.transparent = true; x.opacity = backdropOpacity; x.depthWrite = false;
     x.side = THREE.FrontSide;             // 視線が貫く層を半分にする
     x.userData.ghost = true; x.needsUpdate = true;
   });
-  // 半割や皮質の切り替えで隠れていることがあるので、背景では全部出す
+  /* 半割や皮質の切り替えで隠れていることがあるので、背景では出し直す。
+     **ただし内側の層は落とす**（`backdropSkip`）——透かした面は重なるほど
+     靄になるので、層を減らすほうが形が読める。借りるのをやめたときは、
+     そのアトラスを選び直した時点で applyVisibility が出し直す。 */
   m.root.visible = true;
-  m.root.traverse(o => { if (o.isMesh) o.visible = true; });
   backdropAtlas = atlas;
-}
-
-/* 選んだトラクトが繋ぐ皮質領域を、そのトラクトの色で濃く塗る。
-   背景の中の一部を濃くするだけなので、面が重ならない。
-
-   色をトラクトに合わせるのは、3 本まで選べるから。領域の元の色で塗ると、
-   どのトラクトの繋ぎ先なのかが分からない。2 本が同じ領域へ繋ぐときは、
-   先に選んだほうの色にする（`sel` は押した順に入っている）。 */
-function paintConnections(){
-  const bd = backdropAtlas && models.get(backdropAtlas);
-  if (!bd) return;
-  const want = new Map();
-  for (const n of sel) {
-    const v = labels[n];
-    if (!v || !v.connects) continue;
-    for (const r of v.connects) if (!want.has(r)) want.set(r, v.color);
-  }
-  for (const [name, o] of bd.meshByName) {
-    const x = o.material;
-    if (!x.userData.base) x.userData.base = x.color.clone();
-    const c = want.get(name);
-    if (c) {
-      /* **トラクトと同じ色にしない。**同じ色だと、皮質の斑とトラクト本体が
-         一続きに見えて、線維がどこを走っているのか読めない。色相を半周（180°）
-         回して明るくする。どのトラクトの繋ぎ先かは色相の対応で追える。 */
-      tmpCol.setRGB(c[0] / 255, c[1] / 255, c[2] / 255).getHSL(tmpHSL);
-      x.color.setHSL((tmpHSL.h + 0.5) % 1,
-                     Math.min(1, tmpHSL.s * 1.05),
-                     Math.min(0.76, tmpHSL.l + 0.18));
-      /* **繋ぎ先は不透明にしない。**皮質は白質より手前にあるので、不透明に
-         すると中を走るトラクトが隠れる。トラクト本体（不透明）と地の脳（0.10）の
-         中間の濃さにして、繋ぎ先だと分かりつつトラクトが透けて見えるようにする。 */
-      x.transparent = true; x.opacity = CONNECT_OPACITY; x.depthWrite = false;
-      x.side = THREE.FrontSide;
-    } else {
-      x.color.setHex(GHOST_COLOR);
-      x.transparent = true; x.opacity = GHOST_OPACITY; x.depthWrite = false;
-      x.side = THREE.FrontSide;
-    }
-    x.needsUpdate = true;
-  }
-  return want.size;
+  applyBackdropVisibility();
+  applyBackdropOpacity();
 }
 
 function useModel(atlas){
@@ -1219,6 +1420,13 @@ cLabelBtn.onclick = ()=>{
   labMesh.visible = state.overlay;
 };
 cClipBtn.onclick = ()=>{ state.cut = !state.cut; applyMode(); };
+/* 札を消す。毎フレームの layoutCallouts が state.tips を見るので、ここでは状態だけ変える */
+const cTipsBtn = document.getElementById('cTips');
+cTipsBtn.classList.toggle('on', state.tips);
+cTipsBtn.onclick = ()=>{
+  state.tips = !state.tips;
+  cTipsBtn.classList.toggle('on', state.tips);
+};
 
 /* 皮質とみなすもの。大脳白質も一緒に隠す。皮質だけ消すと白い殻が残り、
    結局その中の皮質下構造が見えない。 */
@@ -1254,31 +1462,46 @@ function scopeOf(name, v){
 
    一覧のボタンは、隠している領域を押せなくする。押しても何も起きないのに
    押せるままだと、壊れているのか隠れているのか読者には区別が付かない。 */
+/* **表示の操作子で隠しているか。選択の有無は見ない。**
+   一覧を押せなくしてよいのはここで隠したときだけ。「見えていない = 押せない」に
+   すると、白質線維で新しく選べなくなる——あちらは「見えていない」が「まだ
+   選んでいない」の意味だから（左右を切り替えると 46/46 が押せなくなった）。 */
+function hiddenByControls(name){
+  if (state.mode !== 'solid') return false;
+  const v = labels[name];
+  if (!v) return false;
+  if (state.half !== 'both' && v.side && v.side !== state.half
+      && !(ATLASES[state.atlas] && ATLASES[state.atlas].halfOnBackdrop)) return true;
+  /* 表示範囲。**遮っているのは隣の皮質ではなく白質と深部だった**（実測）。
+     片側にしたうえで「皮質」にすると、内側面は 5%→81%、島は 0%→71% まで
+     見えるようになる。透明度を使わずに済む。 */
+  if (state.scope !== 'all') {
+    const k = scopeOf(name, v);
+    if (k && k !== (state.scope === 'cortex' ? 'cortex' : 'sub')) return true;
+  }
+  /* 濃さ 0% は「消す」。opacity を 0 にしただけでは `Raycaster` が拾い、
+     見えない領域の名前がホバーで出る（隠したら pick 側でも除外する規則）。 */
+  if (ghostAtlas() && sel.size && !sel.has(name) && state.ghost <= GHOST_HIDE) return true;
+  return false;
+}
+
+/* メッシュを出すか。**白質線維だけ「選択が表示を決める」。**ここを true から
+   始めると、半割やモードを切り替えるたびに 87 本が全部出る（実際に出た）。 */
+function visibleOf(name){
+  const selDriven = !!(ATLASES[state.atlas] && ATLASES[state.atlas].tracts);
+  return (selDriven ? sel.has(name) : true) && !hiddenByControls(name);
+}
+
+/* 一覧の「押せるか」。**`visible` から引かない**（上の理由）。作り直したときも
+   ここから付け直すので、両方が食い違うことがない。 */
+function syncItemDisabled(){
+  for (const [name, el] of itemByName) el.disabled = hiddenByControls(name);
+}
+
 function applyVisibility(){
   if (!meshByName) return;
-  const solid = state.mode === 'solid';
-  for (const [name, o] of meshByName) {
-    const v = labels[name];
-    let vis = true;
-    if (solid) {
-      if (state.half !== 'both' && v && v.side && v.side !== state.half) vis = false;
-      /* 表示範囲。**遮っているのは隣の皮質ではなく白質と深部だった**（実測）。
-         片側にしたうえで「皮質」にすると、内側面は 5%→81%、島は 0%→71% まで
-         見えるようになる。透明度を使わずに済む。 */
-      if (state.scope !== 'all') {
-        const k = scopeOf(name, v);
-        if (k && k !== (state.scope === 'cortex' ? 'cortex' : 'sub')) vis = false;
-      }
-      /* 濃さ 0% は「消す」。opacity を 0 にしただけでは `Raycaster` が拾い、
-         見えない領域の名前がホバーで出る（隠したら pick 側でも除外する規則）。 */
-      if (ghostAtlas() && sel.size && !sel.has(name) && state.ghost <= GHOST_HIDE) vis = false;
-    }
-    o.visible = vis;
-  }
-  for (const [name, el] of itemByName) {
-    const o = meshByName.get(name);
-    el.disabled = !!o && !o.visible;
-  }
+  for (const [name, o] of meshByName) o.visible = visibleOf(name);
+  syncItemDisabled();
   modelBox = null;                       // 見えている範囲が変わった
   if (hovered && meshByName.get(hovered) && !meshByName.get(hovered).visible) setHover(null);
   for (const n of [...sel]) {
@@ -1287,12 +1510,28 @@ function applyVisibility(){
   }
 }
 
+/* 参照断面。面を選ぶと断面の面そのものを変える（立体モードでは #axis を
+   出さないので、ここが面の入口になる）。 */
+document.querySelectorAll('#ref button').forEach(b => {
+  b.onclick = () => {
+    if (b.dataset.r === state.ref) return;
+    state.ref = b.dataset.r;
+    if (state.ref !== 'none' && state.ref !== state.plane) {
+      state.plane = state.ref;
+      document.querySelectorAll('#axis button').forEach(
+        x => x.classList.toggle('on', x.dataset.p === state.plane));
+      syncSlider(); apply();
+    }
+    applyMode(); layoutCallouts();
+  };
+});
+
 document.querySelectorAll('#half button').forEach(b=>{
   b.onclick = ()=>{
     if (b.dataset.h === state.half) return;
     state.half = b.dataset.h;
     document.querySelectorAll('#half button').forEach(x=>x.classList.toggle('on', x===b));
-    applyVisibility(); layoutCallouts();
+    applyVisibility(); applyBackdropVisibility(); layoutCallouts();
   };
 });
 /* 表示範囲。全部 / 皮質 / 皮質下。**白質は「全部」のときだけ出す**——大きくて
@@ -1326,21 +1565,30 @@ function applyMode(){
   const solid = state.mode === 'solid';
   document.querySelectorAll('#mode button').forEach(
     b => b.classList.toggle('on', b.dataset.m === state.mode));
+  /* **面の操作子を 2 つ出さない。**参照断面の側（#ref）が面も決めるので、
+     断面モードの操作子はそのまま隠す。位置スライダーだけを移動させて使う。 */
+  const ref = refOn();
   document.getElementById('sliceCtl').style.display = solid ? 'none' : '';
   document.getElementById('barPos').style.display = solid ? 'none' : '';
   document.getElementById('solidCtl').style.display = solid ? '' : 'none';
+  const hasRef = solid && !!(ATLASES[state.atlas] && ATLASES[state.atlas].refSlice);
+  document.getElementById('refLbl').style.display = hasRef ? '' : 'none';
+  document.getElementById('ref').style.display = hasRef ? '' : 'none';
+  document.querySelectorAll('#ref button').forEach(
+    b => b.classList.toggle('on', b.dataset.r === state.ref));
+  placePos();
   /* 皮質と皮質下を分けられるアトラスでだけ出す（血管支配とトラクトには無い） */
   const hasScope = solid && !!SCOPE[state.atlas];
   document.getElementById('scopeLbl').style.display = hasScope ? '' : 'none';
   document.getElementById('scope').style.display = hasScope ? '' : 'none';
   document.querySelectorAll('#scope button').forEach(
     b => b.classList.toggle('on', b.dataset.s === state.scope));
-  /* 繋ぐ領域を持つのはトラクトグラフィーだけ */
-  const isTract = !!(ATLASES[state.atlas] && ATLASES[state.atlas].tracts);
-  document.getElementById('cConnRow').style.display = isTract ? '' : 'none';
 
   syncGhostUI();
-  sliceMesh.visible = !solid && uiReady && !!lblData;
+  /* 参照断面は**MRI だけ**。線維は断面に色を持たないので、領域色を重ねても
+     手掛かりにならず、線維の色とぶつかるだけ。 */
+  sliceMesh.visible = (!solid || ref) && uiReady && !!lblData;
+  labMesh.visible = !solid && state.overlay;
 
   // クリップは断面モードの操作子にだけ従う。既に読んだモデルにも掛け直す
   state.clip = !solid && state.cut;
@@ -1365,22 +1613,17 @@ document.getElementById('flip').onclick = ()=>{ clipSide = -clipSide; applyClip(
 /* 選択中、選んでいない領域の濃さ。**固定の正解が無い**ので動かせるようにした。
    薄くすれば脳溝の内側や内側面の領域が見え、濃くすれば周りの区切りが読める。
    選んでいなければ効かないので、そのときは押せなくする。 */
+document.getElementById('bdOp').oninput = e => {
+  backdropOpacity = +e.target.value / 100;
+  document.getElementById('bv').textContent = e.target.value + '%';
+  applyBackdropOpacity();
+};
 const ghostEl = document.getElementById('ghost');
 ghostEl.oninput = () => {
   state.ghost = +ghostEl.value / 100;
+  ghostBy.set(state.atlas, state.ghost);      // そのアトラスの値として覚える
   document.getElementById('gv').textContent = ghostEl.value + '%';
   applyFocus();
-};
-
-/* 繋ぐ領域の名前を出すかどうか。名前だけの切り替えで、3D の色付けは常に出す
-   （色が付いているのに名前が無い、の逆はあってよいが、色まで消すと
-   「繋ぐ領域を出す」という機能そのものが消えて見える）。 */
-const cConnBtn = document.getElementById('cConn');
-cConnBtn.onclick = () => {
-  state.conn = !state.conn;
-  cConnBtn.classList.toggle('on', state.conn);
-  invalidatePanels();
-  layoutCallouts();
 };
 
 /* ───────────── 左の領域リスト ─────────────
@@ -1402,6 +1645,10 @@ const EM_HOVER = 0x2a3550;
 const sel = new Set();
 let selected = null;
 const itemByName = new Map();
+/* 大分類 -> その一覧に出ている領域名 / 見出しの要素。まとめて選ぶのに使う。
+   **使う関数より前で宣言する**（後ろに置くと TDZ に落ちて黙って止まる）。 */
+const groupItems = new Map();
+const groupHead = new Map();
 
 /* 強調の色は「選択 > ホバー > 無し」の優先で決める。
    ホバーが外れたときに 0 に戻すだけだと、選択中の領域の強調まで消える。
@@ -1412,12 +1659,10 @@ const itemByName = new Map();
 function paint(name){
   const m = meshByName.get(name);
   if (!m) return;
-  // 線維は「出ている＝選ばれている」なので、光らせる必要が無い
-  if (ATLASES[state.atlas] && ATLASES[state.atlas].tracts) {
-    m.material.emissive.setHex(0x000000);
-    m.material.emissiveIntensity = 1;
-    return;
-  }
+  /* 線維は「出ている＝選ばれている」なので、光らせる必要が無い。
+     **線のマテリアルには emissive が無い**（LineBasicMaterial）。触ると
+     undefined の setHex で落ちる。 */
+  if (ATLASES[state.atlas] && ATLASES[state.atlas].tracts) return;
   if (sel.has(name)) {
     m.material.emissive.copy(m.material.color).multiplyScalar(.55);
   } else {
@@ -1436,8 +1681,11 @@ function applyFocus(){
      中が見えないので既定は 0 本で、選んだものだけを見せる。周りを暗く落とす
      必要も無い（そもそも出ていない）。 */
   if (ATLASES[state.atlas] && ATLASES[state.atlas].tracts) {
-    for (const [n, o] of meshByName) o.visible = sel.has(n);
-    paintConnections();
+    /* 見え方の式は `visibleOf` に 1 つだけ持つ。**ここで applyVisibility を
+       呼ばない**——あちらは隠れた選択を外すので、setSel から呼ばれるこの関数と
+       互いに呼び合う。 */
+    for (const [n, o] of meshByName) o.visible = visibleOf(n);
+    syncItemDisabled();
     return;
   }
   /* 選んだものを目立たせるには、そこを明るくするより周りを落とすほうが効く。
@@ -1448,12 +1696,20 @@ function applyFocus(){
      断面モードでは掛けない。あちらは切り口に色が出るので、この問題が起きない。 */
   /* 濃さ 100% は透かさない（元の「暗く落とすだけ」に戻る）。0% は消す。 */
   const ghost = ghostAtlas() && sel.size > 0 && state.mode === 'solid' && state.ghost < 1;
+  /* ネットワークでは、選択外は薄くするだけでなく**色を捨てて灰色に潰す**。
+     7 つの塊はどれも強い色なので、薄いままだと選んだ 1 つが他の 6 つに埋もれる。
+     灰色にすれば脳の形は残り、色が付いているのは選んだ塊だけになる。 */
+  const grey = greyAtlas() && sel.size > 0 && state.mode === 'solid';
   for (const [n, o] of meshByName) {
     const m = o.material;
     if (!m.userData.base) m.userData.base = m.color.clone();
     m.color.copy(m.userData.base);
     const off = sel.size && !sel.has(n);
-    if (off) m.color.multiplyScalar(ghost ? .75 : .3);
+    if (off && grey) m.color.copy(GREY_OFF);
+    /* **100% でも周りは暗く落とす**（30%）。選んだ領域だけが光って見えるのは
+       これがあるから。いったん「100% は何もしない」にしたが、選んだものが周りと
+       見分けられなくなったので戻した（利用者の判断、2026-10-02）。 */
+    else if (off) m.color.multiplyScalar(ghost ? .75 : .3);
     /* 透かすときは色を落としすぎない。不透明度で既に暗くなるので、
        両方掛けると輪郭まで消えて脳の形が分からなくなる。 */
     /* **FrontSide にする。**皮質・皮質下・小脳は入れ子なので、DoubleSide のまま
@@ -1461,7 +1717,10 @@ function applyFocus(){
        トラクトの背景で同じことを踏んでいる（DECISIONS 36）。 */
     m.transparent = !!(off && ghost);
     m.opacity = (off && ghost) ? state.ghost : 1;
-    m.depthWrite = !(off && ghost);
+    /* **灰色に潰す側は深度を書く。**脳の形を残すのが目的なので、奥のものが
+       透けて重なると輪郭が溶ける。透かして探す機能的領域のほうは書かない
+       （書くと手前の区分に隠れて、選んだものが見えない）。 */
+    m.depthWrite = !(off && ghost) || grey;
     m.side = (off && ghost) ? THREE.FrontSide : THREE.DoubleSide;
     m.needsUpdate = true;
   }
@@ -1471,32 +1730,65 @@ function applyFocus(){
 const clearBtn = document.getElementById('clearSel');
 clearBtn.onclick = () => clearSelection();
 
-/* パネルを脳の上に横へ並べる都合で、選べるのは 3 つまで。4 つ目を押すと
-   いちばん古いものが外れる。押しても何も起きないより、何が起きたか見えるほうがよい。 */
-const MAX_SEL = 3;
+/* 「全部選ぶ」は**いま一覧に出ているぶん**が対象（＝選んでいる側の片方だけ）。
+   反対側も要るなら左右を切り替えてもう一度押す。隠しているものは触らない。 */
+document.getElementById('selAll').onclick = () =>
+  setSelMany([...itemByName.keys()].filter(n => !hiddenByControls(n)), true);
 
+/* 1 つ足す / 外す。**選べる数に上限は無い。**以前は 3 つで、4 つ目を押すと
+   いちばん古いものが外れていた。パネルを脳の上の帯に並べる都合だったが、
+   線維を何本も並べて見たいという要望で外した。**溢れるのは札のほうで、
+   選択そのものではない**——札の出し方は layoutCallouts が絞る。
 
-/* 1 つ足す / 外す。色は選択の有無で決まるので、変わった 1 つだけでなく
-   選択中すべてを塗り直す（周りを落とす倍率が集合の大きさで変わる）。 */
+   色は選択の有無で決まるので、変わった 1 つだけでなく選択中すべてを塗り直す
+   （周りを落とす倍率が集合の大きさで変わる）。 */
 function setSel(name, on){
   if (!name) return;
   const group = groupOf(name);               // 脳底動脈は左右の 2 つで 1 つ
-  const dropped = [];
   if (on) {
-    if (!sel.has(name) && selGroups().length >= MAX_SEL) {
-      // いちばん古い**群**をまとめて外す。1 つだけ外すと片側が残る
-      for (const n of groupOf(sel.values().next().value)) {
-        if (sel.delete(n)) dropped.push(n);
-      }
-    }
     for (const n of group) sel.add(n);
   } else {
     for (const n of group) sel.delete(n);
   }
   selected = on ? name : ([...sel].pop() || null);
   applyFocus();
-  for (const n of [...group, ...dropped, ...sel]) paint(n);
+  for (const n of [...group, ...sel]) paint(n);
   syncSelUI();
+}
+
+/* まとめて選ぶ / 外す。**1 つずつ setSel を呼ばない。**あれは呼ぶたびに全体を
+   塗り直すので、件数の 2 乗になる（389 区分だと目に見えて詰まる）。塗り直しは
+   最後に 1 回だけ。 */
+function setSelMany(names, on){
+  if (!names.length) return;
+  for (const n of names) for (const m of groupOf(n)) on ? sel.add(m) : sel.delete(m);
+  selected = on ? names[names.length - 1] : ([...sel].pop() || null);
+  applyFocus();
+  for (const n of meshByName.keys()) paint(n);
+  syncSelUI();
+}
+
+/* 大分類をまとめて選ぶ / 外す。**分類ごとにボタンを足さない**——見出しはもとから
+   全分類に 1 つずつあるので、それ自体を操作子にする。全部入っていれば外す、
+   そうでなければ全部入れる（1 つ押すのと同じ「もう一度で戻る」）。
+   表示の操作子で隠しているものは触らない。 */
+function toggleGroup(g){
+  const names = (groupItems.get(g) || []).filter(n => !hiddenByControls(n));
+  if (!names.length) return;
+  setSelMany(names, !names.every(n => sel.has(n)));
+}
+
+/* 見出しの見え方。全部入っていれば光らせ、途中なら件数を「3/17」にする。 */
+function syncGroupUI(){
+  for (const [g, names] of groupItems) {
+    const el = groupHead.get(g);
+    if (!el) continue;
+    const k = names.filter(n => sel.has(n)).length;
+    el.classList.toggle('on', k > 0 && k === names.length);
+    const num = el.querySelector('.n');
+    if (num) num.textContent = (k && k < names.length) ? `${k}/${names.length}`
+                                                      : String(names.length);
+  }
 }
 
 /* 選択を「見せる単位」で数える。脳底動脈は sel に 2 つ入るが 1 つと数える。 */
@@ -1516,6 +1808,14 @@ function clearSelection(){
    **要素はその場で引く。**この関数は applyMode から呼ばれ、applyMode は
    モジュールの初期化で走る。const で持つと宣言の順に縛られる。 */
 function syncGhostUI(){
+  const bd = document.getElementById('bdBlock');
+  if (bd) bd.style.display = ATLASES[state.atlas] && ATLASES[state.atlas].backdrop ? '' : 'none';
+  const bdEl = document.getElementById('bdOp');
+  if (bdEl) {
+    const p = Math.round(backdropOpacity * 100);
+    if (+bdEl.value !== p) bdEl.value = String(p);
+    document.getElementById('bv').textContent = p + '%';
+  }
   const blk = document.getElementById('ghostBlock');
   if (blk) blk.style.display = ghostAtlas() ? '' : 'none';
   const el = document.getElementById('ghost');
@@ -1527,7 +1827,11 @@ function syncGhostUI(){
 
 function syncSelUI(){
   syncGhostUI();
+  /* セットの点灯を追従させる。**直接呼ばない**——セットの const はこれより後ろで
+     宣言するので、初期化中に呼ばれると TDZ に落ちる。イベントで疎に繋ぐ */
+  document.dispatchEvent(new Event('setsync'));
   for (const [n, el] of itemByName) el.classList.toggle('on', sel.has(n));
+  syncGroupUI();
   clearBtn.classList.toggle('on', sel.size > 0);
   const n = selGroups().length;
   clearBtn.textContent = n > 1 ? `選択を解除 (${n})` : '選択を解除';
@@ -1574,10 +1878,99 @@ function buildGrouping(){
   });
 }
 
+/* ───────── 一覧を名前で探す ─────────
+   **選ばない。**該当する行に印（.hit）を付け、最初の 1 件までスクロールするだけ。
+   押すかどうかは利用者が決める。機能的領域は片側 180 行あり、目で追うと遠い。
+
+   照合する欄は 日本語（短い名前）・英語（短い名前）・base・**大分類の名前**。
+   大分類が当たったら、その分類の行は全部が該当になる（「視覚」で一次視覚野・
+   背側視覚路…の中身がまとめて光る）。大小文字と全角半角は区別しない。
+
+   ↑↓ / Enter で該当行を順に移る（いまの 1 件は .cur）。Escape は文字を消す
+   （画面全体の Escape＝選択の解除へは渡さない）。
+   一覧を作り直したら（左右・アトラスの切り替え）buildTree の末尾で掛け直す。 */
+const findEl = document.getElementById('find');
+const findN = document.getElementById('findN');
+let findHits = [];          // いま印を付けている行の領域名（一覧の順）
+let findCur = -1;
+const fold = s => String(s || '').normalize('NFKC').toLowerCase();
+const escHTML = s => String(s).replace(/[&<>"]/g, c =>
+  ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+
+function findFields(name){
+  const v = labels[name] || {};
+  return [v.ja_short || v.ja, v.en_short || v.en, v.base, v.ja, v.en];
+}
+
+function applyFind(scroll){
+  const q = fold(findEl.value.trim());
+  const tree = document.getElementById('tree');
+  findHits = [];
+  for (const [g, head] of groupHead) {
+    const gHit = !!q && fold(g).includes(q);
+    let any = false;
+    for (const n of groupItems.get(g) || []) {
+      const el = itemByName.get(n);
+      if (!el) continue;
+      const hit = !!q && (gHit || findFields(n).some(f => fold(f).includes(q)));
+      el.classList.toggle('hit', hit);
+      el.classList.remove('cur');
+      /* 見えている名前の中で当たった部分に印を付ける。英語や大分類で当たった
+         ときは名前の中に該当箇所が無いので、行の縁取りだけになる */
+      const span = el.lastElementChild;
+      const v = labels[n] || {};
+      const shown = v.ja_short || v.ja || '';
+      const i = hit ? fold(shown).indexOf(q) : -1;
+      /* NFKC で長さが変わる文字（合字など）があると位置がずれる。そのときは印を諦める */
+      span.innerHTML = i >= 0 && fold(shown).length === shown.length
+        ? escHTML(shown.slice(0, i)) + '<mark>' + escHTML(shown.slice(i, i + q.length)) +
+          '</mark>' + escHTML(shown.slice(i + q.length))
+        : escHTML(shown);
+      if (hit) { findHits.push(n); any = true; }
+    }
+    head.classList.toggle('hit', gHit || any);
+  }
+  tree.classList.toggle('finding', !!q);
+  findN.textContent = q ? (findHits.length ? `${findHits.length} 件` : 'なし') : '';
+  findN.classList.toggle('none', !!q && !findHits.length);
+  findCur = -1;
+  if (scroll && findHits.length) moveFind(0);
+}
+
+/* 該当行のうち i 番目へ移る。**#tree の中だけ**をスクロールする
+   （scrollIntoView はページや一覧の外側まで動かすことがある） */
+function moveFind(i){
+  if (!findHits.length) return;
+  if (findCur >= 0) { const p = itemByName.get(findHits[findCur]); p && p.classList.remove('cur'); }
+  findCur = (i + findHits.length) % findHits.length;
+  const el = itemByName.get(findHits[findCur]);
+  if (!el) return;
+  el.classList.add('cur');
+  const tree = document.getElementById('tree');
+  const t = el.getBoundingClientRect(), b = tree.getBoundingClientRect();
+  if (t.top < b.top || t.bottom > b.bottom)
+    tree.scrollTop += t.top - b.top - (b.height - t.height) / 2;
+  findN.textContent = `${findCur + 1}/${findHits.length}`;
+}
+
+findEl.addEventListener('input', () => applyFind(true));
+findEl.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    e.stopPropagation(); e.preventDefault();
+    if (findEl.value) { findEl.value = ''; applyFind(false); } else findEl.blur();
+  } else if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.shiftKey)) {
+    e.preventDefault(); e.stopPropagation(); moveFind(findCur + 1);
+  } else if (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey)) {
+    e.preventDefault(); e.stopPropagation(); moveFind(findCur - 1);
+  }
+});
+
 function buildTree(){
   const tree = document.getElementById('tree');
   tree.innerHTML = '';
   itemByName.clear();
+  groupItems.clear();
+  groupHead.clear();
   const buckets = new Map();
   const seenGroup = new Set();
   for (const [name, v] of Object.entries(labels)) {
@@ -1596,8 +1989,12 @@ function buildTree(){
     const items = buckets.get(g);
     const d = document.createElement('div');
     d.className = 'grp';
-    d.innerHTML = `<div class="ghd"><span class="g">${g}</span>` +
-                  `<span class="n">${items.length}</span></div>`;
+    d.innerHTML = `<button class="ghd" type="button"><span class="g">${g}</span>` +
+                  `<span class="n">${items.length}</span></button>`;
+    const head = d.firstChild;
+    head.onclick = () => toggleGroup(g);
+    groupHead.set(g, head);
+    groupItems.set(g, items.map(([name]) => name));
     for (const [name, v] of items) {
       const b = document.createElement('button');
       b.className = 'rgn';
@@ -1614,11 +2011,11 @@ function buildTree(){
   }
   /* 作り直すとボタンごと入れ替わるので、選択中の印と「押せるか」を付け直す。
      ここを忘れると、左右を切り替えた直後だけ隠れた領域が押せてしまう。 */
-  for (const [n, el] of itemByName) {
-    el.classList.toggle('on', sel.has(n));
-    const o = meshByName.get(n);
-    el.disabled = !!o && !o.visible;
-  }
+  for (const [n, el] of itemByName) el.classList.toggle('on', sel.has(n));
+  syncItemDisabled();
+  syncGroupUI();
+  // 探している最中に左右やアトラスを切り替えたら、新しい一覧で探し直す
+  applyFind(true);
 }
 buildGrouping();
 buildTree();
@@ -1649,6 +2046,7 @@ async function setAtlas(a){
 
   clearSelection(); setHover(null);
   state.atlas = a;
+  state.ghost = ghostOf(a);         // 濃さはアトラスごと。前のものを持ち込まない
   syncAtlasUI();
   buildGrouping();
   /* 立体だけのアトラス（トラクトグラフィー）へ入るときは立体に寄せる。
@@ -1691,8 +2089,150 @@ function syncAtlasUI(){
     ? ATLASES[state.atlas].pair : state.atlas;
   document.querySelectorAll('#atlas button').forEach(
     b => b.classList.toggle('on', b.dataset.a === cur));
+  document.dispatchEvent(new Event('setsync'));   // セットのアトラス名の添え書きが変わる
 }
 syncAtlasUI();
+
+/* ───────────── セット ─────────────
+   選択の組み合わせに名前を付けて覚えておき、押すとそのまま呼び戻す。
+   プレゼンで同じ組み合わせを何度も見せるときに、一覧を押し直さずに済むように。
+
+   * 覚えるのは**アトラスと選択だけ**。モードや視点は含めない（呼び戻した先で
+     見せ方を変えられるほうが使いやすい）
+   * 保存先はブラウザの localStorage。**この端末・このブラウザでだけ残る。**
+     読めない環境（プライベートウィンドウ等）では、ページを開いている間だけ持つ
+   * 呼び戻すときは選択を**置き換える**（足し合わせない）。別のアトラスのセットなら
+     先にアトラスを切り替える */
+const SETS_KEY = 'neuroatlas.sets';
+const setsEl = document.getElementById('sets');
+const setSaveBtn = document.getElementById('setSave');
+let sets = [];
+try { sets = JSON.parse(localStorage.getItem(SETS_KEY) || '[]'); } catch (e) { sets = []; }
+if (!Array.isArray(sets)) sets = [];
+const saveSets = () => { try { localStorage.setItem(SETS_KEY, JSON.stringify(sets)); } catch (e) {} };
+/* アトラスの短い名前。ボタンと同じ呼び方にする（ネットワークはボタンに無いので足す） */
+const atlasShort = a => {
+  const b = document.querySelector(`#atlas button[data-a="${a}"]`);
+  return b ? b.textContent.trim() : (a === 'network' ? 'ネットワーク' : a);
+};
+/* いまの選択とセットが同じか。点くのは中身が一致しているときだけ */
+const sameAsSel = st => st.atlas === state.atlas && st.names.length === sel.size
+  && st.names.every(n => sel.has(n));
+
+function renderSets(){
+  for (const el of [...setsEl.querySelectorAll('.chip')]) el.remove();
+  sets.forEach((st, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'set';
+    b.title = `${st.name}（${atlasShort(st.atlas)}・${st.names.length} 領域）`;
+    b.textContent = st.name;
+    /* 別のアトラスのセットにだけ、どのアトラスかを添える */
+    if (st.atlas !== state.atlas) {
+      const sm = document.createElement('small'); sm.textContent = atlasShort(st.atlas);
+      b.appendChild(sm);
+    }
+    b.classList.toggle('on', sameAsSel(st));
+    b.onclick = () => recallSet(i);
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'x'; x.textContent = '×';
+    x.title = `「${st.name}」を消す`; x.setAttribute('aria-label', x.title);
+    x.onclick = () => { sets.splice(i, 1); saveSets(); renderSets(); };
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.append(b, x);
+    setsEl.insertBefore(chip, setSaveBtn);
+  });
+  setSaveBtn.disabled = sel.size === 0;
+  document.getElementById('setExport').disabled = sets.length === 0;
+}
+
+/* 既定の名前は、**最初に押した** 1 つ + 件数（一覧の順だと、押した覚えのない
+   ものが名前になる） */
+function defaultSetName(){
+  const reps = selGroups();
+  const head = reps.length ? (labels[reps[0]] && labels[reps[0]].ja) || reps[0] : '';
+  return reps.length > 1 ? `${head} ほか ${reps.length - 1}` : head;
+}
+
+setSaveBtn.onclick = () => {
+  if (!sel.size) return;
+  const name = (prompt('セット登録：名前を付けてください', defaultSetName()) ?? '').trim();
+  if (!name) return;                                   // 取り消したら何もしない
+  sets.push({ name, atlas: state.atlas, names: [...sel] });
+  saveSets(); renderSets();
+};
+
+async function recallSet(i){
+  const st = sets[i];
+  if (!st || switching) return;
+  if (st.atlas !== state.atlas) await setAtlas(st.atlas);
+  if (st.atlas !== state.atlas) return;                // 切り替えられなかった
+  clearSelection();
+  /* いまのモデルに無い名前は落とす（資産を作り直して名前が変わった場合） */
+  setSelMany(st.names.filter(n => meshByName.has(n)), true);
+  renderSets();
+}
+renderSets();
+document.addEventListener('setsync', renderSets);
+
+/* 書き出しと読み込み。**セットはこのブラウザにしか残らない**ので、発表に使う
+   別の端末へはファイルで持っていく。中身はアトラスのキーと領域のキーだけで、
+   個人に結び付く情報は入らない。 */
+const SETS_FILE_KIND = 'neuroatlas-sets';
+/* 書き出す中身とファイル名。ボタンと検査の両方がここを通る */
+function exportSets(){
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  return {
+    name: `neuroatlas-sets-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}.json`,
+    text: JSON.stringify({ kind: SETS_FILE_KIND, version: 1, sets }, null, 1)
+  };
+}
+document.getElementById('setExport').onclick = () => {
+  if (!sets.length) return;
+  const { name, text } = exportSets();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+const setFileEl = document.getElementById('setFile');
+document.getElementById('setImport').onclick = () => setFileEl.click();
+setFileEl.onchange = async () => {
+  const f = setFileEl.files && setFileEl.files[0];
+  setFileEl.value = '';                 // 同じファイルをもう一度選べるように
+  if (!f) return;
+  alert(importSets(await f.text()));
+};
+
+/* 読み込んで**今あるものに足す**（置き換えない）。同じ名前・同じ中身のものは
+   飛ばす。知らないアトラスのものや、形の崩れたものは数えて捨てる。
+   戻り値は利用者に見せる一文。テストからも呼ぶ。 */
+function importSets(text){
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return 'セットのファイルとして読めませんでした。'; }
+  const list = Array.isArray(data) ? data : (data && data.kind === SETS_FILE_KIND ? data.sets : null);
+  if (!Array.isArray(list)) return 'セットのファイルとして読めませんでした。';
+  const key = st => JSON.stringify([st.name, st.atlas, [...st.names].sort()]);
+  const have = new Set(sets.map(key));
+  let added = 0, dup = 0, bad = 0;
+  for (const st of list) {
+    if (!st || typeof st.name !== 'string' || !st.name.trim() || !ATLASES[st.atlas]
+        || !Array.isArray(st.names) || !st.names.length
+        || !st.names.every(n => typeof n === 'string')) { bad++; continue; }
+    const v = { name: st.name.trim().slice(0, 80), atlas: st.atlas, names: [...new Set(st.names)] };
+    if (have.has(key(v))) { dup++; continue; }
+    have.add(key(v)); sets.push(v); added++;
+  }
+  if (added) { saveSets(); renderSets(); }
+  return `${added} 件読み込みました。` + (dup ? `同じものが既にある ${dup} 件は飛ばしました。` : '')
+    + (bad ? `読めなかった ${bad} 件は捨てました。` : '');
+}
+/* テスト用。保存とファイル選択の画面は自動では操作できないので、中身を直接やりとりする。
+   **組み込みの `HTMLAnchorElement.prototype.click` を差し替えて横取りしないこと**——
+   試したところ、後の検査で 1 秒を超えるフレームが毎回出た */
+window.__exportSets = exportSets;
+window.__importSets = importSets;
 
 /* ライセンスと注意事項。モーダルは Escape と外側の押下でも閉じる。
    Escape は開いているときだけモーダルに使う（普段は選択の解除）。 */
@@ -1720,6 +2260,10 @@ addEventListener('keydown', e => {
    どちらで当たっても対応する 3D 領域を光らせる。断面上をなぞると 3D 側が
    光るので、2 つの表示が同じものを指していることが目で分かる。 */
 const ray = new THREE.Raycaster();
+/* **線の当たり判定は既定 1mm。**白質線維は太さゼロの線なので、素だとホバーで
+   ほとんど拾えない。world RAS のミリ座標なので、この数字はそのまま「線から
+   何 mm 離れていても拾うか」を意味する。 */
+ray.params.Line.threshold = 2.5;
 const ndc = new THREE.Vector2();
 const leadEl = document.getElementById('lead');
 const dotEl = document.getElementById('leaddot');
@@ -1895,11 +2439,12 @@ function brainSpanScreen(){
    動かないようにするため。選択のほうは動く起点が無いので重心から引く。 */
 const tipS = document.getElementById('tipS');
 const tipH = document.getElementById('tipH');
-const lineS = [document.getElementById('loS'), document.getElementById('lnS')];
 const lineH = [document.getElementById('loH'), document.getElementById('lnH')];
 
-/* 選択は複数あるので、パネルも線も 1 つでは足りない。0 番目は HTML に書いてある
-   #tipS / #loS / #lnS をそのまま使い、足りなくなったら複製して足す。 */
+/* 選択は複数あるのでパネルも 1 つでは足りない。0 番目は HTML に書いてある #tipS を
+   そのまま使い、足りなくなったら複製して足す。**線はここには無い**——選択の線は
+   深度テストに掛けるため 3D 側（leadCore / leadHalo）へ移した。 */
+const legendEl = document.getElementById('legend');
 const selPanels = [tipS];
 function selPanel(i){
   while (selPanels.length <= i) {
@@ -1914,18 +2459,131 @@ function selPanel(i){
   return selPanels[i];
 }
 
-const selLines = [lineS];
-function selLine(i){
-  while (selLines.length <= i)
-    selLines.push(lineS.map(l => {
-      const c = l.cloneNode();
-      c.removeAttribute('id');
-      leadEl.appendChild(c);
-      return c;
-    }));
-  return selLines[i];
+/* ───────── 選択の引き出し線は 3D で引く ─────────
+   **SVG の重ね描きだと、脳の向こう側を指していても線が手前に出る。**回して
+   反対側へ回り込んだとき、線が脳をまたいで「そこに無いもの」を指しているように
+   見える。線そのものをシーンに置いて深度テストに掛ければ、脳に隠れる部分は
+   GPU が消してくれる。
+
+   **遮蔽を自前で測るのは無理だった。**レイキャストで線上の点を調べる案を測ったら
+   1 回 1.5〜5.7ms かかる（マクロは面が大きいので最も遅い）。線 1 本につき数回、
+   毎フレームとなると成り立たない。
+
+   手前の端は **near 面**に置く。ここより手前には何も無いので、パネルの近くは
+   必ず出る。奥の端は領域の world 座標そのもの。3D の線分は画面では直線に写るので、
+   見た目は SVG のときと同じ。
+
+   線幅は WebGL では 1px 固定なので、**縁取りは平行に 2 本引いて作る**。画面上で
+   ±1.6px ずらした点を near 面と奥の点それぞれで作り、暗い線を先に描く。 */
+/* 線幅は WebGL では 1px 固定なので、**平行に何本か引いて太さを作る**。
+   1 本だけだと MSAA で 2 画素に割れて半分の明るさになる（実測: 意図した
+   (127,208,255) が (60,98,121) になった）。**芯は 3 本**——2 本でも小数位置に
+   よっては 75% までしか埋まらず、線ごとに明るさが変わる（実測 (96,156,192)）。
+   真ん中の 1 本があれば、どこに落ちても 1 画素は必ず埋まる。 */
+const LEAD_CORE = 0x7fd0ff, LEAD_HALO = 0x0a1220;
+const LEAD_CORE_PX = [-0.55, 0, 0.55], LEAD_HALO_PX = [-2.1, 2.1];
+/* 奥の端をカメラ側へ少しだけ浮かせる。断面モードのアンカーは板の**上**の点なので、
+   同じ深度だと板と取り合いになってちらつく。 */
+const LEAD_LIFT = 1.5;
+const LEAD_MAX = 32;                       // 札の上限より多めに取る
+function makeLeads(color, segs){
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 6), 3));
+  /* **transparent を立てる。**不透明のままだと不透明キューに入り、断面の板
+     （transparent）より**先**に描かれて板に塗り潰される。断面モードで線が
+     途切れ途切れになったのはこれ。透明キューの最後（renderOrder）に回せば、
+     深度テストは不透明の深度バッファに対して効いたまま、板より後に描ける。 */
+  const o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({
+    color, transparent: true, opacity: 1, depthTest: true, depthWrite: false,
+    toneMapped: false }));
+  o.frustumCulled = false;                 // near 面の点は毎フレーム動く
+  o.renderOrder = 998;
+  scene.add(o);
+  return o;
 }
-const hideSelLines = (from = 0) => { for (let k = from; k < selLines.length; k++) hideLine(selLines[k]); };
+const leadHalo = makeLeads(LEAD_HALO, LEAD_MAX * LEAD_HALO_PX.length);
+const leadCore = makeLeads(LEAD_CORE, LEAD_MAX * LEAD_CORE_PX.length);
+leadCore.renderOrder = 999;
+const leadScreen = [];                     // 検査用。画面座標での [x1,y1,x2,y2]
+let leadN = 0, leadHaloN = 0, leadCoreN = 0;
+const _lv = new THREE.Vector3(), _lw = new THREE.Vector3(), _lt = new THREE.Vector3();
+
+/* 引き出し線の深度に使う点。**領域の重心ではなく「その領域の手前側」。**
+   重心は皮質の内側にあるので、手前にある領域でも自分の表面に隠れてしまう。
+   外接球の半径ぶんカメラ側へ出すと、手前の領域では表面より前、向こう側の
+   領域では脳の中に残る——欲しい振る舞いがそのまま出る。
+
+   **視線に沿って動かすので、画面上の位置は変わらない。**引き出し線の先が
+   指す場所はアンカーのままで、深度だけが変わる。 */
+function anchorFront(name, p){
+  let r = 0;
+  for (const n of groupOf(name)) {
+    const o = meshByName && meshByName.get(n);
+    if (!o || !o.geometry) continue;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    r = Math.max(r, o.geometry.boundingSphere.radius);
+  }
+  return _lt.copy(camera.position).sub(p).normalize()
+            .multiplyScalar(r + LEAD_LIFT).add(p).clone();
+}
+
+function putSeg(o, i, a, b){
+  const p = o.geometry.attributes.position.array;
+  p[i*6] = a.x; p[i*6+1] = a.y; p[i*6+2] = a.z;
+  p[i*6+3] = b.x; p[i*6+4] = b.y; p[i*6+5] = b.z;
+}
+
+/* 画面の (sx, sy) から world の p まで 1 本引く。縁取りぶんも一緒に積む。
+
+   **NDC は数値で控える。**`project` も `unproject` も同じベクトルを書き換えるので、
+   参照のまま持ち回すと 1 回 unproject した時点で NDC が world に化ける
+   （実際にそれで画面外の座標が出た）。 */
+function pushLead(sx, sy, q){
+  if (leadN >= LEAD_MAX) return;
+  _lw.copy(q).project(camera);
+  const fx = _lw.x, fy = _lw.y, fz = _lw.z;
+  const sxn = (sx / innerWidth) * 2 - 1, syn = -(sy / innerHeight) * 2 + 1;
+  const dx = fx - sxn, dy = fy - syn, len = Math.hypot(dx, dy) || 1;
+  // 画面上で線に直交する向き（1px ぶん）
+  const nx = -dy / len * 2 / innerWidth, ny = dx / len * 2 / innerHeight;
+  /* **両端を同じ深度に置く。**手前の端を脳の前に置くと、線は前から奥へ潜る
+     ことになり、向こう側の領域を指していても脳の手前側に食い込んで見える。
+     深度を揃えれば、脳がそれより手前にある範囲＝輪郭の内側でまるごと隠れ、
+     線は脳の辺縁でぴたりと止まる。 */
+  const at = (x, y) => _lv.set(x, y, fz).unproject(camera).clone();
+  for (const k of LEAD_CORE_PX)
+    putSeg(leadCore, leadCoreN++, at(sxn + nx * k, syn + ny * k),
+                                  at(fx + nx * k, fy + ny * k));
+  for (const k of LEAD_HALO_PX)
+    putSeg(leadHalo, leadHaloN++, at(sxn + nx * k, syn + ny * k),
+                                  at(fx + nx * k, fy + ny * k));
+  leadScreen[leadN] = [sx, sy, (fx + 1) / 2 * innerWidth, (-fy + 1) / 2 * innerHeight];
+  leadN++;
+}
+
+/* **断面モードでは深度テストを切る。**あちらで見えているのは切り口で、
+   アンカーは必ずその面の上にある。線が通る途中に残った半分の脳があるので、
+   深度を見ると手前の領域を指していても途中で切られる（実際に切られた）。
+   遮蔽が意味を持つのは立体モードだけ。 */
+function leadDepth(on){
+  if (leadCore.material.depthTest === on) return;
+  for (const o of [leadCore, leadHalo]) {
+    o.material.depthTest = on;
+    o.material.needsUpdate = true;
+  }
+}
+
+function resetLeads(){ leadN = 0; leadHaloN = 0; leadCoreN = 0; leadScreen.length = 0; }
+function commitLeads(){
+  leadDepth(state.mode === 'solid');
+  leadCore.geometry.setDrawRange(0, leadCoreN * 2);
+  leadHalo.geometry.setDrawRange(0, leadHaloN * 2);
+  leadCore.geometry.attributes.position.needsUpdate = true;
+  leadHalo.geometry.attributes.position.needsUpdate = true;
+  leadCore.visible = leadCoreN > 0;
+  leadHalo.visible = leadHaloN > 0;
+}
+const hideSelLines = () => { resetLeads(); commitLeads(); };
 
 /* 断面が手前を向いていないときは選択のパネルも出さない。
    面全体の向きの話なので、クリップ平面とカメラの位置関係だけで決まる。 */
@@ -1938,35 +2596,15 @@ function rowHTML(name){
   const v = labels[name];
   if (!v) return '';
   const c = v.color ? `rgb(${v.color.join(',')})` : '#888';
-  /* 繋ぐ皮質領域の名前。Glasser の略号のまま並べる（V1・44 など、文献でも
-     訳さずに使う）。**多いので折り返して高さを抑える。**弓状束で 27 領域あり、
-     全部を 1 行ずつ出すとパネルが脳を覆う。 */
-  let cn = '';
-  if (state.conn && v.connects && v.connects.length) {
-    const names = v.connects.map(r => (labels[r] && labels[r].ja_short) || r).join('・');
-    cn = `<div class="cn"><b>繋ぐ領域 ${v.connects.length}</b>${names}</div>`;
-  }
   return `<div class="srow" data-name="${name}">` +
          `<div class="ja"><span class="sw" style="background:${c}"></span>${v.ja}</div>` +
          `<div class="en">${v.en}</div>` +
          (v.group ? `<div class="gp">${v.group}</div>` : '') +
-         cn +
          `</div>`;
 }
 
 function fillTip(el, name){
   if (labels[name]) el.innerHTML = rowHTML(name);
-}
-
-/* パネルの中身は「名前が変わったときだけ」書き換える作りなので、中身の**形**が
-   変わったとき（繋ぐ領域の名前を出す・出さない）は印を消して作り直させる。
-   消さないと、切り替えても中身が古いまま残る。
-
-   **アロー関数（const）ではなく function で書く。**呼ぶ側（操作子の設定）は
-   selPanels の宣言より前の行にある。 */
-function invalidatePanels(){
-  for (const el of selPanels) el.dataset.name = '';
-  tipH.dataset.name = '';
 }
 
 function setLine(ls, x1, y1, x2, y2){
@@ -1981,7 +2619,7 @@ const hideLine = ls => { for (const l of ls) l.style.display = 'none'; };
 /* パネルを置いてはいけない矩形。UI のパネルは畳み方や画面幅で動くので毎回読む。 */
 function uiRects(){
   const out = [];
-  for (const id of ['list', 'panel', 'note', 'bar']) {
+  for (const id of ['list', 'panel', 'note', 'bar', 'sets']) {
     const el = document.getElementById(id);
     if (el && el.offsetHeight) out.push(el.getBoundingClientRect());
   }
@@ -2063,6 +2701,9 @@ function placeTip(el, ls, name, origin, avoid){
 /* 選択のパネルを置く高さと、パネルどうしの間隔。
    上端に貼り付けない——窓の縁との間に空きがあるほうが読みやすい。 */
 const SEL_TOP = 36, SEL_GAP = 10;
+/* **札を出すのはここまで。**選択そのものに上限は無いが、札は画面上端の帯に
+   並ぶので、増えると脳を覆う。超えたときは「いま押した 1 つ」だけ出す。 */
+const SEL_TIPS_MAX = 8;
 
 /* 画面上端の帯（高さ h のものを置ける横の範囲）。
    左右の UI は縦に長いので、空くのはその間になる。 */
@@ -2135,7 +2776,7 @@ function layoutSelPanels(list){
   if (cur.length) rows.push(cur);
 
   const boxes = [];
-  let y = SEL_TOP, k = 0;
+  let y = SEL_TOP;
   for (const row of rows) {
     let hMax = 0;
     for (const i of row) hMax = Math.max(hMax, selPanels[i].offsetHeight);
@@ -2158,12 +2799,11 @@ function layoutSelPanels(list){
       /* 線はパネルの下から。出る位置はアンカーの真下に寄せる（パネルの中に
          収める）。パネルが x 順に並んでいるので、この始点も x 順のまま。 */
       const sx = Math.max(px + 14, Math.min(px + pw - 14, list[i].ax));
-      setLine(selLine(k++), list[i].ax, list[i].ay, sx, y + ph);
+      pushLead(sx, y + ph, list[i].aw);
       boxes.push({ left: px, right: px + pw, top: y, bottom: y + ph });
     }
     y += hMax + SEL_GAP;
   }
-  hideSelLines(k);
   return boxes;
 }
 
@@ -2172,24 +2812,92 @@ function hideSelPanels(){
   hideSelLines();
 }
 
+/* 札の代わりに出す凡例。**引き出し線は引かない。**数十本を線で結ぶと脳が線で
+   埋まるうえ、どの線がどの札のものか読めなくなる。色と名前の対応だけを渡す。
+
+   札と違って**断面に出ていないものも載せる。**札を落とすのは線が引けないから
+   であって、名前を出せないからではない。凡例は「いま何を選んでいるか」の一覧。 */
+function layoutLegend(items){
+  const band = topBand(40);
+  if (!band) { hideLegend(); return null; }   // 帯が無いなら出しっぱなしにしない
+  const [lo, hi] = band;
+  const key = items.join('|');
+  if (legendEl.dataset.key !== key) {           // 毎フレーム書き換えない
+    legendEl.dataset.key = key;
+    legendEl.innerHTML = `<div class="hd">選択中 ${items.length}</div>` +
+      items.map(n => {
+        const v = labels[n] || {};
+        const c = v.color ? `rgb(${v.color.join(',')})` : '#888';
+        return `<div class="r"><span class="sw" style="background:${c}"></span>${
+          v.ja || n}</div>`;
+      }).join('');
+  }
+  /* **`block` にしない。**インラインの display は CSS の `display:grid` を上書き
+     するので、段が 1 列に潰れる（実際に潰れた）。 */
+  legendEl.style.display = 'grid';
+  legendEl.style.left = lo + 'px';
+  legendEl.style.width = (hi - lo) + 'px';
+  legendEl.style.top = SEL_TOP + 'px';
+  hideSelLines();
+  return [{ left: lo, right: hi, top: SEL_TOP, bottom: SEL_TOP + legendEl.offsetHeight }];
+}
+
+function hideLegend(){
+  legendEl.style.display = 'none';
+  legendEl.dataset.key = '';
+}
+
 function layoutCallouts(){
   /* 出すのは**いま画面に出ている領域だけ**。断面に無いものは線が引けないので、
      名前も出さない。断面が手前を向いていないときは選択のパネルごと出さない
      （立体モードにはその条件が無い。面ではなくモデルを見ているため）。 */
   const show = sel.size > 0 && (state.mode === 'solid' || faceVisible());
-  const list = [];
+  /* 群の代表を 1 つずつ（脳底動脈は左右で 1 つ）。並びは**一覧と同じ順**にする。 */
+  const reps = [];
   const done = new Set();
-  if (show) for (const n of sel) {
+  for (const n of sel) {
     const g = groupKey(n);
-    if (done.has(g)) continue;               // 脳底動脈は左右で 1 枚
-    const a = anchorScreen(n);
-    if (!a) continue;
+    if (done.has(g)) continue;
     done.add(g);
-    list.push({ name: n, ax: a[0], ay: a[1] });
+    reps.push(n);
   }
-  list.sort((p, q) => p.ax - q.ax);
-  let avoid = list.length ? layoutSelPanels(list) : null;
-  if (!avoid) hideSelPanels();
+  reps.sort((a, b) => (LABEL_ORDER.get(a) ?? 1e9) - (LABEL_ORDER.get(b) ?? 1e9));
+
+  /* **札で並びきるうちは札、越えたら凡例。**引き出し線つきの札は「どこにあるか」
+     まで示せるが、帯に並ぶので数が増えると脳を覆う。SEL_TIPS_MAX を越えたら
+     線をやめ、色と名前の対応だけを凡例に出す。
+
+     枚数を絞るのは見た目のためだけではない——札は `offsetWidth` で実寸を測って
+     並べるので、枚数ぶんレイアウトが毎フレーム強制される。 */
+  const many = reps.length > SEL_TIPS_MAX;
+  let avoid = null;
+  resetLeads();
+  if (!state.tips) {
+    /* 札を切っているときは凡例も出さない。図として撮るための状態で、
+       選んだ領域が光っていることだけが見えればよい。ホバーのパネルは下で別に扱う */
+    hideSelPanels();
+    hideLegend();
+  } else if (many) {
+    hideSelPanels();
+    avoid = layoutLegend(reps);
+  } else {
+    hideLegend();
+    const list = [];
+    if (show) for (const n of reps) {
+      /* **world の点も持つ。**引き出し線は 3D で引くので、画面座標だけでは足りない。 */
+      const p = anchorPoint(n);
+      if (!p) continue;
+      const a = toScreen(p);
+      /* 線の深度に使う点。立体では領域の手前側、断面では板の少し上 */
+      const q = (state.mode === 'solid') ? anchorFront(n, p)
+              : _lt.copy(camera.position).sub(p).normalize()
+                   .multiplyScalar(LEAD_LIFT).add(p).clone();
+      list.push({ name: n, ax: a[0], ay: a[1], aw: q });
+    }
+    list.sort((p, q) => p.ax - q.ax);
+    avoid = list.length ? layoutSelPanels(list) : null;
+    if (!avoid) hideSelPanels();
+  }
 
   if (hovered && !sel.has(hovered) && ptr) {
     placeTip(tipH, lineH, hovered, [ptr.x, ptr.y], avoid);
@@ -2198,9 +2906,10 @@ function layoutCallouts(){
   } else {
     tipH.style.display = 'none'; hideLine(lineH); dotEl.style.display = 'none';
   }
-  leadEl.style.display =
-    (selPanels.every(e => e.style.display === 'none') && tipH.style.display === 'none')
-      ? 'none' : 'block';
+  commitLeads();
+  /* **SVG に残っているのはホバーの線と点だけ。**選択の線は 3D 側（leadCore）へ
+     移した。凡例は線を引かない。 */
+  leadEl.style.display = (tipH.style.display === 'none') ? 'none' : 'block';
 }
 
 function setHover(name){
@@ -2239,11 +2948,17 @@ function occludedByModel(sliceHit){
    クリップで消えたメッシュに当たるためだった）。 */
 function pickModel(){
   if (!brain || !brain.visible) return null;
-  /* `visible` で自分で絞る。Raycaster は見た目を知らないので、
-     半割で消した側や隠した皮質にもそのまま当たる。 */
-  for (const h of ray.intersectObject(brain, true)) {
+  /* `visible` で自分で絞る。Raycaster は見た目を知らないので、半割で消した側や
+     隠した皮質にもそのまま当たる。
+
+     **当ててから捨てるのではなく、見えているものだけに当てる。**白質線維は
+     87 本 × 約 6000 線分あり、既定では 3 本しか出ていない。当ててから捨てると
+     隠れている 84 本ぶんの線分も毎フレーム測ることになる。 */
+  const live = [];
+  for (const [, o] of meshByName) if (o.visible) live.push(o);
+  for (const h of ray.intersectObjects(live, false)) {
     const name = h.object.name;
-    if (!h.object.visible || !name || !meshByName.get(name)) continue;
+    if (!name || !meshByName.get(name)) continue;
     return (!labels[name] || NO_PANEL.has(name)) ? null : name;
   }
   return null;
@@ -2417,17 +3132,32 @@ scrim.onclick = closeSheets;
 document.getElementById('prevS').onclick = ()=> stepSlice(-1);
 document.getElementById('nextS').onclick = ()=> stepSlice(1);
 
+/* 位置スライダーの置き場は 3 つある。**どれも移動であって複製ではない。**
+   決めるのはここ 1 か所だけにする——2 か所から動かすと、必ずどちらかが
+   古い場所へ戻す。
+
+     参照断面を出しているとき … 参照断面の下（立体モードの箱の中）
+     狭い画面 × 断面モード     … 下のバー
+     それ以外                 … もとの場所（#sliceCtl の中） */
+function placePos(){
+  if (refOn()) document.getElementById('refPos').appendChild(takeHome(posBlock));
+  else if (NARROW.matches && state.mode !== 'solid')
+    document.getElementById('barPos').insertBefore(takeHome(posBlock),
+                                                  document.getElementById('nextS'));
+  else if (homes.has(posBlock)) goHome(posBlock);
+}
+
 function relayout(){
   const narrow = NARROW.matches;
   document.body.classList.toggle('narrow', narrow);
   if (narrow) {
     document.getElementById('barMode').appendChild(takeHome(modeEl));
-    document.getElementById('barPos').insertBefore(takeHome(posBlock),
-                                                  document.getElementById('nextS'));
     panelEl.appendChild(takeHome(noteEl));        // 設定シートの末尾へ
+    barEl.insertBefore(takeHome(setsEl), barEl.firstChild);   // セット登録はバーの 1 行目
   } else if (homes.size) {
-    goHome(modeEl); goHome(posBlock); goHome(noteEl);
+    goHome(modeEl); goHome(noteEl); goHome(setsEl);
   }
+  placePos();
   if (!narrow) closeSheets();
   barEl.style.display = narrow ? 'flex' : 'none';
   if (narrow) fitView();          // PC 側の見え方には触れない
@@ -2455,6 +3185,11 @@ window.__ghost = (opt = {}) => {
 };
 
 /* 実測用の口 */
+/* 画面の 1 点が指している領域名。ホバーとタップが使うのと同じ経路。
+   **線は太さゼロ**なので、ここが拾えるかどうかが `ray.params.Line.threshold`
+   の検査になる（白質線維はホバーのパネルが出ない——出ている線は選択済みで、
+   選択済みのものにはホバーのパネルを出さない決まりだから）。 */
+window.__pick = (x, y) => pickAt(x, y);
 window.__labels = () => labels;
 window.__meshes = () => meshByName;
 
@@ -2503,6 +3238,7 @@ window.__occluders = (name, samples = 60) => {
 window.__state = () => ({
   atlas: state.atlas, plane: state.plane, side: state.side, mode: state.mode,
   half: state.half, scope: state.scope, overlay: state.overlay, cut: state.cut,
+  ref: state.ref,
   touch: TOUCH.matches, narrow: NARROW.matches,
   selected, selection: [...sel],
   // 選択中のアンカー（world RAS mm）。正中かどうかを画面ではなく座標で確かめる口
@@ -2511,30 +3247,33 @@ window.__state = () => ({
   ghost: state.ghost,
   /* 選んでいない領域のうち、透かしているものの数。立体モードで選択中だけ立つ。
      断面モードでは切り口に色が出るので掛けない。 */
+  /* 選択外を灰色に潰した数。**ネットワークだけ。**色が残っていると、選んだ塊が
+     他の 6 つに埋もれて「どこがそのネットワークか」が読めない。 */
+  greyedOff: meshByName
+    ? [...meshByName].filter(([n, o]) => !sel.has(n) && o.material.color.equals(GREY_OFF)).length
+    : 0,
   focusGhost: meshByName
     ? [...meshByName].filter(([n, o]) => !sel.has(n) && o.material.opacity < 1).length : 0,
+  /* 選択外を暗く落としている数。**立体モードの既定（100%）では 0。** */
+  dimmedOff: meshByName
+    ? [...meshByName].filter(([n, o]) => !sel.has(n) && o.material.userData.base
+        && !o.material.color.equals(o.material.userData.base)).length : 0,
   camDist: +camera.position.distanceTo(controls.target).toFixed(2),
   shown: [...meshByName.values()].filter(o => o.visible).length,
   /* 背景（トラクトグラフィーで薄く敷く解剖のモデル）。借りたマテリアルを
      戻し忘れると、次にそのアトラスを選んだとき脳全体が半透明のままになる。
      戻したことを数で確かめられるようにしておく。 */
   backdrop: backdropAtlas,
-  /* 繋ぎ先の色が、トラクト本体の色と違っていること。同じ色だと皮質の斑と
-     束が一続きに見えて、線維の走行が読めない（実際にそう見えた）。 */
-  connectDistinct: (() => {
-    const bd = backdropAtlas && models.get(backdropAtlas);
-    if (!bd) return true;
-    const mine = new Set([...sel].map(n => (labels[n].color || []).join(',')));
-    for (const [, o] of bd.meshByName) {
-      if (o.material.opacity <= GHOST_OPACITY + 1e-6) continue;
-      const c = o.material.color;
-      const k = [c.r, c.g, c.b].map(v => Math.round(v * 255)).join(',');
-      if (mine.has(k)) return false;
-    }
-    return true;
-  })(),
-  // 繋ぎ先として濃く塗っている領域の数（選んだトラクトの合計、重複は 1 つ）
-  connected: (() => {
+  backdropOpacity,
+  // 一覧の検索。印を付けた行（一覧の順）と、↑↓ で移った先
+  findHits: [...findHits],
+  findCur: findCur >= 0 ? findHits[findCur] : null,
+  // 背景で出ている外殻のメッシュ（半割で減る）
+  backdropShown: backdropAtlas && models.get(backdropAtlas)
+    ? [...models.get(backdropAtlas).meshByName].filter(([, o]) => o.visible).map(([n]) => n) : [],
+  /* 背景に濃く塗った面が無いこと。繋ぐ皮質領域を一緒に出す機能を外したので、
+     色が付いているのは選んだトラクトだけ（docs/archive/tract-connects.md）。 */
+  backdropPainted: (() => {
     const bd = backdropAtlas && models.get(backdropAtlas);
     if (!bd) return 0;
     let n = 0;
@@ -2548,6 +3287,31 @@ window.__state = () => ({
                                    return !o || o.material.transparent === false; }),
   clip: state.clip, sliceVisible: sliceMesh.visible, world: { ...state.world },
   nodes: meshByName.size, models: [...models.keys()],
+  /* 札を絞っているか。選択の数に上限は無いので、**溢れたときにどう振る舞うか**を
+     見る（札 1 枚 + 一覧の印、が期待する姿）。 */
+  tipsCapped: selGroups().length > SEL_TIPS_MAX,
+  tips: state.tips,
+  sets: sets.map(st => ({ name: st.name, atlas: st.atlas, n: st.names.length })),
+  /* 引き出し線。**3D の線なので SVG からは数えられない。**画面座標に直したものを
+     渡して、パネルの下辺から出ているか・交差していないかを検査できるようにする。 */
+  leads: leadScreen.slice(0, leadN).map(a => a.map(v => +v.toFixed(1))),
+  /* 引き出し線が深度テストに掛かっているか。**断面モードでは切る**——あちらは
+     切り口を見るモードで、途中に残った半分の脳があると線が切られてしまう。 */
+  leadDepthTest: leadCore.material.depthTest,
+  // 大分類の見出しの状態。「全部入っている分類」と、件数の表示
+  groups: [...groupItems].map(([g, ns]) => [g, ns.filter(n => sel.has(n)).length, ns.length]),
+  // 凡例に載っている行数（出ていなければ 0）
+  legend: legendEl.style.display !== 'none'
+    ? legendEl.querySelectorAll('.r').length : 0,
+  /* 幾何の種類。**白質線維だけ線**（brainslice/streamlines.py）。面に戻ると
+     走行が消えて「そういう形の塊」に見えるので、型そのものを検査する。 */
+  geomKind: (() => {
+    const v = [...meshByName.values()];
+    if (!v.length) return 'none';
+    if (v.every(o => o.isLine)) return 'line';
+    if (v.every(o => o.isMesh)) return 'mesh';
+    return 'mixed';
+  })(),
   labelSrc: labMat.map && labMat.map.userData.src,   // 実際に貼っている板
   t1Src: t1Mat.map && t1Mat.map.userData.src,
 });
@@ -2569,7 +3333,9 @@ atlasReady.then(()=>{
   controls.update();
   updateHover();
   layoutCallouts();
-  if (sel.size) {                       // 選択中の領域だけ明るさを揺らす
+  /* 選択中の領域だけ明るさを揺らす。**白質線維には掛けない**——線には
+     emissive が無く、そもそも「出ている＝選ばれている」で見分けが付く。 */
+  if (sel.size && !(ATLASES[state.atlas] && ATLASES[state.atlas].tracts)) {
     const k = 1.1 + .5 * Math.sin(performance.now() / 380);
     for (const n of sel) {
       const m = meshByName.get(n);
