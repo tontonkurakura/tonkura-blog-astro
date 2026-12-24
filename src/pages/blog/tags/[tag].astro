@@ -22,7 +22,11 @@ const fmt = (d: Date) =>
   new Intl.DateTimeFormat("ja-JP", { dateStyle: "long" }).format(d);
 ---
 
-<Base title={`タグ: ${tag} | TonKurA`} wide>
+<Base
+  title={`タグ: ${tag} | TonKurA`}
+  description={`タグ「${tag}」の記事一覧（${posts.length} 本）。`}
+  wide
+>
   <PageHeader title={`タグ: ${tag}`} meta={`${posts.length} 本`}>
     <p style="margin:0"><a href="/blog">← ブログ一覧</a></p>
   </PageHeader>

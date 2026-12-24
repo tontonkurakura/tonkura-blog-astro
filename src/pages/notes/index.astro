@@ -32,7 +32,11 @@ const kinds: { type: NoteKind; label: string; index: string; note: string }[] =
   ];
 ---
 
-<Base title="Notes | TonKurA" wide>
+<Base
+  title="Notes | TonKurA"
+  description={`ブログ・高次脳機能 wiki・神経内科ノート・神経画像記事の横断一覧（全 ${items.length} 本）。`}
+  wide
+>
   <PageHeader title="Notes" meta={`全 ${items.length} 本`} />
 
   <div class="filters" role="group" aria-label="種別で絞り込む">

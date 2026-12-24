@@ -2,6 +2,7 @@
 import { getCollection, render } from "astro:content";
 import Base from "../../../layouts/Base.astro";
 import { categories } from "../../../data/higherBrainFunction";
+import { makeDescription } from "../../../lib/excerpt";
 import "../../../styles/prose.css";
 
 export async function getStaticPaths() {
@@ -17,9 +18,13 @@ const { Content } = await render(entry);
 
 const cat = categories.find((c) => c.id === category);
 const item = cat?.items.find((i) => i.id === id);
+const description = makeDescription(
+  entry.body,
+  `${item?.title ?? id}（高次脳機能データベース / ${cat?.title ?? category}）`,
+);
 ---
 
-<Base title={`${item?.title ?? id} | 高次脳機能データベース`}>
+<Base title={`${item?.title ?? id} | 高次脳機能データベース`} description={description}>
   <nav class="crumb">
     <a href="/database">高次脳機能データベース</a>
     {cat && <span>/ {cat.title}</span>}

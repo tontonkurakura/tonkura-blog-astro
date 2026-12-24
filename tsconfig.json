@@ -6,6 +6,7 @@
   ],
   "exclude": [
     "dist",
+    "public",
     "src/pages/_archive/**"
   ],
   "compilerOptions": {

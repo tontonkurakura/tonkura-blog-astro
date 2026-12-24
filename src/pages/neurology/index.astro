@@ -9,7 +9,11 @@ const tree = await buildNeurologyTree();
 const total = (await getCollection("neurology")).length;
 ---
 
-<Base title="神経内科ノート | TonKurA" wide>
+<Base
+  title="神経内科ノート | TonKurA"
+  description={`神経内科の疾患・解剖・診察・治療に関するノート一覧（全 ${total} 本）。`}
+  wide
+>
   <PageHeader title="神経内科ノート" meta={`${total} 本`} />
 
   <div class="sections">

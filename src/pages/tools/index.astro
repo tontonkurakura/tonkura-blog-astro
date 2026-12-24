@@ -4,7 +4,11 @@ import PageHeader from "../../components/PageHeader.astro";
 import { tools } from "../../data/tools";
 ---
 
-<Base title="Tools | TonKurA" wide>
+<Base
+  title="Tools | TonKurA"
+  description={`神経内科の臨床評価・計算ツール一覧（${tools.map((t) => t.name).join("・")}）。`}
+  wide
+>
   <PageHeader title="Tools" meta={`${tools.length} 種`} />
 
   <ul class="list">

@@ -6,7 +6,11 @@ import { getRealQuestions } from "../../lib/wiki";
 const questions = await getRealQuestions();
 ---
 
-<Base title="高次脳機能部 wiki | TonKurA" wide>
+<Base
+  title="高次脳機能部 wiki | TonKurA"
+  description={`高次脳機能勉強会で立った問いを問い単位で蓄積する wiki（全 ${questions.length} 問）。`}
+  wide
+>
   <PageHeader
     title="高次脳機能部 wiki"
     meta={`全 ${questions.length} 問`}

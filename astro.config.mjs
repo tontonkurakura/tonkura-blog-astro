@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
 
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
@@ -13,6 +14,8 @@ export default defineConfig({
   site: 'https://www.tonkura.blog',
   integrations: [mdx(), react(), sitemap()],
   markdown: {
-    remarkPlugins: [remarkNeurologyImages],
+    processor: unified({
+      remarkPlugins: [remarkNeurologyImages],
+    }),
   },
 });

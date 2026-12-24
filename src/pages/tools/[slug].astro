@@ -15,7 +15,7 @@ const { tool } = Astro.props;
 const { slug } = tool;
 ---
 
-<Base title={`${tool.name} | Tools`}>
+<Base title={`${tool.name} | Tools`} description={tool.description}>
   <a class="back" href="/tools">← Tools</a>
   <h1>{tool.name}</h1>
   <p class="desc">{tool.description}</p>

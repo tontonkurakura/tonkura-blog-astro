@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import { sectionLabel } from "../../lib/neurology";
+import { makeDescription } from "../../lib/excerpt";
 import Base from "../../layouts/Base.astro";
 import "../../styles/prose.css";
 
@@ -19,9 +20,13 @@ const segments = entry.id.split("/");
 // ファイル名は英小文字スラッグなので、表示名は frontmatter の title を優先する。
 const title = entry.data.title ?? segments[segments.length - 1];
 const section = sectionLabel(segments[0]);
+const description = makeDescription(
+  entry.body,
+  `${title}（神経内科ノート / ${section}）`,
+);
 ---
 
-<Base title={`${title} | 神経内科ノート`}>
+<Base title={`${title} | 神経内科ノート`} description={description}>
   <nav class="crumb">
     <a href="/neurology">神経内科ノート</a>
     <span>/ {section}</span>

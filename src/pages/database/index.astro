@@ -6,7 +6,11 @@ import { categories } from "../../data/higherBrainFunction";
 const total = categories.reduce((n, c) => n + c.items.length, 0);
 ---
 
-<Base title="高次脳機能データベース | TonKurA" wide>
+<Base
+  title="高次脳機能データベース | TonKurA"
+  description={`失語・失行・失認から社会的認知まで、DSM-5 の 6 神経認知領域＋半球離断に基づく高次脳機能症候事典（${total} 症候）。`}
+  wide
+>
   <PageHeader
     title="高次脳機能データベース"
     meta={`${categories.length} カテゴリ / ${total} 症候`}

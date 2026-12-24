@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import { makeDescription } from "../../lib/excerpt";
 import "../../styles/prose.css";
 
 export async function getStaticPaths() {
@@ -12,9 +13,11 @@ const { post } = Astro.props;
 const { Content } = await render(post);
 const fmt = (d: Date) =>
   new Intl.DateTimeFormat("ja-JP", { dateStyle: "long" }).format(d);
+const description =
+  post.data.description || makeDescription(post.body, `${post.data.title} | TonKurA`);
 ---
 
-<Base title={`${post.data.title} | TonKurA`} description={post.data.description}>
+<Base title={`${post.data.title} | TonKurA`} description={description}>
   <a class="back" href="/blog">← ブログ一覧</a>
   <article>
     <h1>{post.data.title}</h1>

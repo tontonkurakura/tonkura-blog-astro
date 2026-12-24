@@ -10,7 +10,11 @@ const fmt = (d: Date) =>
   new Intl.DateTimeFormat("ja-JP", { dateStyle: "long" }).format(d);
 ---
 
-<Base title="ブログ | TonKurA" wide>
+<Base
+  title="ブログ | TonKurA"
+  description={`神経内科・研究・日常のブログ記事一覧（全 ${posts.length} 本）。`}
+  wide
+>
   <PageHeader title="ブログ" meta={`全 ${posts.length} 本`} />
 
   <ul class="list">

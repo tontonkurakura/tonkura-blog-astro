@@ -21,7 +21,13 @@ const formatDate = (d: Date) =>
   `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 ---
 
-<Base title="Gallery | TonKurA" bare forceDark revealHeaderOnScroll>
+<Base
+  title="Gallery | TonKurA"
+  description={`Ephemera — 写真ギャラリー（全 ${photos.length} 枚）。`}
+  bare
+  forceDark
+  revealHeaderOnScroll
+>
   <section class="hero">
     <img src={hero.full} alt={hero.description} fetchpriority="high" />
     <div class="veil"></div>
