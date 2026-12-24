@@ -52,8 +52,6 @@ const isActive = (item: { href: string; also: string[] }) =>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
-    {/* 「まだ見つかってほしくない」方針に合わせ、当面は検索除外で立てる */}
-    <meta name="robots" content="noindex, nofollow" />
     {/* テーマのちらつき防止（描画前に data-theme を確定させる）。
         暗さを固定したページでは読者の設定を当てない。 */}
     <script is:inline>

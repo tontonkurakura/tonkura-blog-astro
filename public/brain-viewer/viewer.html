@@ -47,6 +47,17 @@
     background:rgba(70,20,25,.95);border:1px solid #a44;border-radius:8px;
     padding:9px 14px;font-size:12px;color:#ffdede;max-width:70vw;line-height:1.6}
   #failmsg span{color:#e8b7b7}
+  #failmsg .retry{display:block;margin:8px auto 0;padding:5px 14px;font:inherit;color:#ffdede;
+    background:#7a2a33;border:1px solid #c66;border-radius:6px;cursor:pointer}
+  /* 解説。選んだ領域（DKT）の機能・臨床・ネットワーク・結合を一覧の下に出す。
+     一覧を押し出さないよう高さを絞り、溢れたぶんはここだけで流す */
+  #desc{display:none;flex:0 0 auto;max-height:30vh;overflow-y:auto;margin-top:8px;
+    padding:8px 8px 2px 0;border-top:1px solid #2b3550;font-size:12px;line-height:1.6;color:#c9d3ea}
+  #desc.on{display:block}
+  #desc h3{margin:0 0 4px;font-size:13px;color:#fff}
+  #desc dt{color:#8fa3cc;font-size:11px;margin-top:5px}
+  #desc dd{margin:0}
+  #desc dd.refs{font-size:11px;color:#b7c3dd}
   #atlasMsg{display:none;font-size:11px;color:#8fa3cc;margin-top:6px}
   #atlasMsg.on{display:block}
   #atlas button.busy{opacity:.6}
@@ -394,6 +405,7 @@
     <button data-a="dkt">ミクロ</button>
     <button data-a="arterial">血管支配</button>
     <button data-a="glasser">機能</button>
+    <button data-a="aal3">AAL3</button>
     <button data-a="tract">トラクト</button>
   </div>
   <div id="atlasMsg"></div>
@@ -416,6 +428,8 @@
     placeholder="名前で探す（例: V1, 44, 視覚）" aria-label="一覧から領域名を探す"><span
     id="findN"></span></div>
   <div id="tree"></div>
+  <!-- 選んだ領域の解説（notes.json）。DKT と白質線維で出す -->
+  <div id="desc" aria-live="polite"></div>
 </div>
 
 <!-- セット登録。**いまの選択を名前を付けて覚え、押すと呼び戻す。**プレゼンで同じ
@@ -496,6 +510,12 @@
                  rel="noopener noreferrer">JHU Arterial Atlas</a>（Level 1・32 領域）<br>
               <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank"
                  rel="noopener noreferrer">CC BY-SA 4.0</a></td></tr>
+      <tr><th>AAL3</th>
+          <td><a href="https://doi.org/10.1016/j.neuroimage.2019.116189" target="_blank"
+                 rel="noopener noreferrer">Automated Anatomical Labelling 3</a>（Rolls et al. 2020・166 区分）<br>
+              <a href="https://www.gin.cnrs.fr/en/tools/aal/" target="_blank"
+                 rel="noopener noreferrer">GIN（Université de Bordeaux）</a>配布の v1。
+              MNI 空間の区分をこの標準脳へそのまま重ねているため、数 mm のずれがあります</td></tr>
       <tr><th>トラクトグラフィー</th>
           <td><a href="https://brain.labsolver.org/hcp_trk_atlas.html" target="_blank"
                  rel="noopener noreferrer">HCP1065 Tractography Atlas</a>（Yeh 2022・1065 例の平均・87 本）<br>
@@ -596,8 +616,22 @@ const IDX = { x:0, y:1, z:2 };
    重い画像とモデルの側は、URL に ?v=（中身のハッシュ）が付いているので
    普通にキャッシュさせてよい。 */
 const noCache = { cache: 'no-cache' };
-const meta = await (await fetch(`${ROOT}/slice_metadata.json`, noCache)).json();
-const labels = await (await fetch('labels.json', noCache)).json();
+/* 読めなかったときは進捗バーのまま黙って止めず、知らせて再読み込みを出す。
+   iPhone の Safari は回線が途切れると "Load failed" だけで落ちる */
+async function getJSON(url, opt){
+  try {
+    const res = await fetch(url, opt);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    fail('データを読み込めませんでした', `${url}（${err.message}）`, true);
+    throw err;
+  }
+}
+const meta = await getJSON(`${ROOT}/slice_metadata.json`, noCache);
+const labels = await getJSON('labels.json', noCache);
+/* 解説（旧アトラスから移したもの。DKT の base 名で引く）。無くても動かす */
+const notes = await fetch('notes.json', noCache).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 /* 一覧の並び（= 生成側の宣言順）。凡例をこの順に並べるために使う。押した順に
    並べると、同じものを選び直すたびに行が動いて追えない。 */
 const LABEL_ORDER = new Map(Object.keys(labels).map((k, i) => [k, i]));
@@ -688,6 +722,7 @@ function finishLoading(){
    （ここを自前でやると、検証済みの UV 計算が崩れる）。 */
 async function fetchBlob(url, key, what, track){
   const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const total = +res.headers.get('content-length') || 0;
   if (track) setProgress(key, 0, total, what);
   const reader = res.body.getReader();
@@ -702,7 +737,20 @@ async function fetchBlob(url, key, what, track){
 }
 
 const app = document.getElementById('app');
-const renderer = new THREE.WebGLRenderer({ antialias:true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+} catch (err) {
+  fail('この端末・ブラウザでは 3D 表示（WebGL）を使えませんでした',
+       '他のアプリを閉じてから再読み込みするか、別のブラウザで開いてください', true);
+  throw err;
+}
+/* メモリが足りなくなると、iOS はページを残したまま WebGL だけを奪う。
+   画面が固まったように見えるだけなので、知らせて再読み込みを出す */
+renderer.domElement.addEventListener('webglcontextlost', ev => {
+  ev.preventDefault();
+  fail('3D 表示が中断されました（端末のメモリ不足の可能性）', '再読み込みすると元に戻ります', true);
+});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -782,7 +830,7 @@ const labCache = new Map();      // 面|アトラス -> { tex, promise }
 
 function loadTex(url, nearest, key, what, cols, rows){
   const track = !uiReady;              // 裏の先読みは進捗に混ぜない
-  return fetchBlob(`${ROOT}/${url}`, key, what, track).then(blob => new Promise(res => {
+  return fetchBlob(`${ROOT}/${url}`, key, what, track).then(blob => new Promise((res, rej) => {
     const u = URL.createObjectURL(blob);
     texLoader.load(u, t => {
       URL.revokeObjectURL(u);
@@ -794,7 +842,7 @@ function loadTex(url, nearest, key, what, cols, rows){
       t.repeat.set(1 / cols, 1 / rows);
       t.userData.src = url;              // どの画像を貼っているかを外から見るため
       res(t);
-    }, undefined, () => { URL.revokeObjectURL(u); res(null); });
+    }, undefined, () => { URL.revokeObjectURL(u); rej(new Error('画像を展開できません')); });
   }));
 }
 
@@ -815,7 +863,7 @@ function labelUrl(plane, atlas){
 }
 
 /* 画面に出す致命的な知らせ。無言で違う絵を出すよりよい。 */
-function fail(msg, hint){
+function fail(msg, hint, retry){
   console.error(msg, hint || '');
   let el = document.getElementById('failmsg');
   if (!el) {
@@ -823,8 +871,20 @@ function fail(msg, hint){
     el.id = 'failmsg';
     document.body.appendChild(el);
   }
-  el.innerHTML = `<b>${msg}</b>` + (hint ? `<br><span>${hint}</span>` : '');
+  el.innerHTML = `<b>${msg}</b>` + (hint ? `<br><span>${hint}</span>` : '')
+    + (retry ? '<button type="button" class="retry">再読み込み</button>' : '');
+  if (retry) el.querySelector('.retry').onclick = () => location.reload();
   el.style.display = 'block';
+}
+
+/* 断面画像を読めなかったとき。キャッシュから外して、次に使うときに読み直させる
+   （null を持ったままにすると、その断面は二度と出ない）。知らせるのは今見ている
+   ものだけ——裏の先読みの失敗で警告を出すと、見ている画面と食い違う */
+function texFailed(cache, key, entry, plane, atlas, err){
+  if (cache.get(key) === entry) cache.delete(key);
+  if (state.plane === plane && state.atlas === atlas)
+    fail('断面画像を読み込めませんでした', `通信が途切れた可能性があります（${err.message}）`, true);
+  return null;
 }
 
 /* 面とアトラスの組で、T1 とラベルのテクスチャを用意する。
@@ -835,7 +895,7 @@ function loadAtlas(plane, atlas = state.atlas){
   if (!t1) {
     t1 = { tex: null, promise: null };
     t1.promise = loadTex(A.t1, false, `${plane}-t1`, '読み込み中', A.cols, A.rows)
-                   .then(x => (t1.tex = x));
+                   .then(x => (t1.tex = x), err => texFailed(t1Cache, plane, t1, plane, atlas, err));
     t1Cache.set(plane, t1);
   }
   const lk = `${plane}|${atlas}`;
@@ -844,7 +904,8 @@ function loadAtlas(plane, atlas = state.atlas){
     const url = labelUrl(plane, atlas);
     lab = { tex: null, promise: null };
     lab.promise = url
-      ? loadTex(url, true, `${lk}-lab`, '読み込み中', A.cols, A.rows).then(x => (lab.tex = x))
+      ? loadTex(url, true, `${lk}-lab`, '読み込み中', A.cols, A.rows)
+          .then(x => (lab.tex = x), err => texFailed(labCache, lk, lab, plane, atlas, err))
       : Promise.resolve(null);
     labCache.set(lk, lab);
   }
@@ -1062,6 +1123,14 @@ const ATLASES = {
              hidden:true, focusGhost:true, focusGrey:true,
              pair:'glasser', pairLabel:['皮質区分','ネットワーク'], pairOn:1,
              groups:['ネットワーク', ...GLASSER_SUB] },
+  /* AAL3（Rolls et al., NeuroImage 2020）。166 区分。資産は tools/build_aal3.py が
+     ref/aal3/ から作る。**ラベル画像は Colin27 系の MNI 空間で配られていて、この
+     格子（MNI152）へは最近傍で載せ替えただけ。**DKT の海馬・被殻などと比べると
+     重心で 2〜3mm ずれる。大分類は旧ブログ版の日本語資料の category をそのまま使う。
+     解説（notes.json）は左右で文が違う区分があるので、base ではなく区分名で引く。 */
+  aal3: { name:'AAL3', model:'brain_aal3.glb',
+          groups:['前頭葉','頭頂葉','側頭葉','後頭葉','島皮質','大脳辺縁系','大脳基底核',
+                  '間脳','脳幹','小脳'] },
   /* 白質線維。**このアトラスだけ性質が違う。**
      - 線維束は重なるのでラベルボリュームが無い。断面は解剖（DKT）のものを流用し、
        線維は 3D にだけ出す（labelAtlas）
@@ -1194,16 +1263,57 @@ let modeBeforeSolidOnly = null;  // 立体だけのアトラスへ入る前の�
 const meshCenters = new Map();   // 領域名 -> world の中心
 let modelBox = null;             // 現在のモデルの外接直方体
 
+/* モデルは頂点を整数に詰めて配っている（KHR_mesh_quantization。
+   tools/quantize_glb.py）。転送量はおよそ半分になるが、座標は「整数 × ノードの
+   拡大 + 平行移動」の形で届く。そのままだと geometry の外接球や位置が mm で
+   なくなり、札の位置や半径の計算が狂う。**読んだ直後に float へ戻し、ノードの
+   変形を頂点に焼き込んで**、量子化前と同じ形（world RAS の mm、変形なし）にする。
+   量子化していない GLB はそのまま通る。 */
+function unquantize(o){
+  const g = o.geometry;
+  if (!g) return;
+  let changed = false;
+  for (const k of Object.keys(g.attributes)) {
+    const a = g.attributes[k];
+    if (a.array instanceof Float32Array) continue;
+    const n = a.itemSize, f = new Float32Array(a.count * n);
+    for (let i = 0; i < a.count; i++) {
+      f[i*n] = a.getX(i);                       // normalized も getX が戻す
+      if (n > 1) f[i*n+1] = a.getY(i);
+      if (n > 2) f[i*n+2] = a.getZ(i);
+      if (n > 3) f[i*n+3] = a.getW(i);
+    }
+    g.setAttribute(k, new THREE.BufferAttribute(f, n));
+    changed = true;
+  }
+  o.updateMatrix();
+  if (!changed && o.matrix.equals(_ident)) return;
+  g.applyMatrix4(o.matrix);                     // 法線も正規化し直される
+  o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1);
+  o.updateMatrix();
+  g.boundingBox = null; g.boundingSphere = null;
+}
+const _ident = new THREE.Matrix4();
+
 async function ensureModel(atlas){
   const hit = models.get(atlas);
   if (hit) return hit;
   const url = atlas === 'dkt' ? MODEL : ATLASES[atlas].model;
-  const gltf = await new GLTFLoader().loadAsync(url, ev => {
-    if (ev.lengthComputable) setProgress(`model-${atlas}`, ev.loaded, ev.total, '読み込み中');
-  });
+  let gltf;
+  try {
+    gltf = await new GLTFLoader().loadAsync(url, ev => {
+      if (ev.lengthComputable) setProgress(`model-${atlas}`, ev.loaded, ev.total, '読み込み中');
+    });
+  } catch (err) {
+    /* 量子化しても 2〜5MB を一度に受けるので、モバイル回線では途中で切れることがある */
+    fail('3D モデルを読み込めませんでした',
+         `通信が途切れた可能性があります（${(err && err.message) || err}）`, true);
+    throw err;
+  }
   const m = { root: gltf.scene, meshByName: new Map(), mats: [] };
   const tr = !!(ATLASES[atlas] && ATLASES[atlas].tracts);
   m.root.traverse(o=>{
+    if (o.isMesh || o.isLine) unquantize(o);
     /* **白質線維だけ面ではなく線で持っている**（brainslice/streamlines.py が
        streamline をそのまま glTF の LINES で書く）。線には面が無いので陰影が
        付かない。色をそのまま出す LineBasicMaterial にして、他は面と同じに扱う
@@ -1435,6 +1545,7 @@ cTipsBtn.onclick = ()=>{
 
    ここに載っていないアトラス（血管支配・トラクトグラフィー）は皮質と皮質下を
    分けられないので、操作子ごと出さない。 */
+const AAL3_CTX = new Set(['前頭葉','頭頂葉','側頭葉','後頭葉','島皮質','大脳辺縁系']);
 const SCOPE = {
   dkt:   { cortex: /^ctx-/,                                   wm: /Cerebral-White-Matter$/ },
   macro: { cortex: /^Macro-\w+-(frontal|parietal|temporal|occipital|insula|limbic)$/,
@@ -1443,6 +1554,9 @@ const SCOPE = {
      DKT から借りた皮質下。名前ではなく `group` で見る。 */
   glasser: { cortex: (n, v) => v && !GLASSER_NONCTX.has(v.group),
              wm: (n, v) => v && v.group === '白質' },
+  /* AAL3 には白質が無い。大脳辺縁系のうち海馬と扁桃体は DKT と揃えて皮質下に寄せる */
+  aal3: { cortex: (n, v) => v && AAL3_CTX.has(v.group) && !/^AAL3-(Hippocampus|Amygdala)_/.test(n),
+          wm: () => false },
 };
 
 /* メッシュ 1 つの区分。null は分類できないもの（常に出す） */
@@ -1835,6 +1949,50 @@ function syncSelUI(){
   clearBtn.classList.toggle('on', sel.size > 0);
   const n = selGroups().length;
   clearBtn.textContent = n > 1 ? `選択を解除 (${n})` : '選択を解除';
+  renderNotes();
+}
+
+/* 解説の欄。最後に選んだ領域（selected）について、notes.json の内容を出す。
+   notes.json は「アトラス → base 名（左右をまとめた名前）」で引く。いまあるのは
+   DKT（機能・臨床・ネットワーク・結合）と白質線維（説明・接続先）。無いアトラスでは
+   出さない。中身は文章なのでそのまま HTML に入れず必ずエスケープする。
+   **関数宣言にしておく**——syncSelUI から呼ばれ、初期化の順に縛られないように */
+function renderNotes(){
+  const el = document.getElementById('desc');
+  if (!el) return;
+  const L = selected && labels[selected];
+  /* 区分名で引けたらそれ（AAL3 は左右で文が違う）、無ければ左右共通の base */
+  const N = L && notes[L.atlas];
+  const n = N && (N[selected] || N[L.base]);
+  if (!n) { el.classList.remove('on'); el.innerHTML = ''; return; }
+  const esc = x => String(x).replace(/[&<>"]/g, c =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const nameOf = (b, atlas) => {
+    for (const v of Object.values(labels)) {
+      if (v.atlas !== atlas || v.base !== b) continue;
+      const s = v.ja_short || v.ja || b;
+      // HCP-MMP は略号なので、日本語の分類を添える（同じなら添えない）
+      return v.group && v.group !== s && atlas === 'glasser' ? `${s}（${v.group}）` : s;
+    }
+    return b;
+  };
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '';
+  const conn = (n.connections || []).map(b => nameOf(b, 'dkt')).join('、');
+  /* 線維の接続先は左右で違う。正中の線維（脳梁など）は左右を合わせて出す */
+  const R = n.regions || {};
+  const sides = L.side ? [L.side] : Object.keys(R);
+  const seen = new Set();
+  const regs = sides.flatMap(sd => R[sd] || []).filter(([b]) => !seen.has(b) && seen.add(b))
+                    .map(([b]) => nameOf(b, 'glasser')).join('、');
+  el.innerHTML = `<h3>${esc(L.ja_short || L.ja || L.base)}</h3><dl>`
+    + row('説明', n.description)
+    + row('機能', n.function) + row('臨床', n.clinical)
+    + row('ネットワーク', n.network) + row('主な結合', conn || n.connects)
+    + row('主な接続先（HCP-MMP、到達確率の高い順）', regs)
+    + (n.refs && n.refs.length ? `<dt>文献</dt><dd class="refs">${n.refs.map(esc).join('<br>')}</dd>` : '')
+    + '</dl>';
+  el.classList.add('on');
+  el.scrollTop = 0;
 }
 
 /* 一覧から選ぶ。足したときだけ代表スライスへ飛ぶ。外したときに飛ぶと、
@@ -2065,8 +2223,16 @@ async function setAtlas(a){
   apply();
 
   if (!models.has(a)) { atlasMsg.textContent = 'モデルを読み込み中…'; atlasMsg.classList.add('on'); }
-  await ensureModel(a);
-  if (ATLASES[a].backdrop) await ensureModel(ATLASES[a].backdrop);
+  try {
+    await ensureModel(a);
+    if (ATLASES[a].backdrop) await ensureModel(ATLASES[a].backdrop);
+  } catch (err) {
+    /* 知らせは ensureModel が出す。ボタンを押せないまま残さない */
+    atlasMsg.classList.remove('on');
+    btns.forEach(x => x.classList.remove('busy'));
+    switching = false;
+    return;
+  }
   useModel(a);
   setBackdrop(ATLASES[a].backdrop || null);
   applyMode();                      // 断面の可否はアトラスによって変わる
@@ -2074,9 +2240,34 @@ async function setAtlas(a){
      前に出していたものが残ったままにならないようにする。 */
   applyFocus();
   mats.forEach(m => { m.clippingPlanes = state.clip ? [clip] : []; m.needsUpdate = true; });
+  releaseUnused();
   atlasMsg.classList.remove('on');
   btns.forEach(x => x.classList.remove('busy'));
   switching = false;
+  renderNotes();
+}
+
+/* 使っていないアトラスの断面画像とモデルを手放す。
+   断面画像は 1 枚 4096×4096 で、GPU に載ると 1 枚およそ 64MB になる。
+   アトラスを行き来するたびに溜まると、iPhone ではメモリが尽きて WebGL ごと
+   落ちる。T1 は全アトラス共通なので残す。戻ってきたら読み直す（画像は
+   ブラウザのキャッシュに残るので通信はほぼ起きない）。 */
+function releaseUnused(){
+  const keepModels = new Set([state.atlas, ATLASES[state.atlas].backdrop].filter(Boolean));
+  for (const [k, e] of labCache) {
+    if (k.split('|')[1] === state.atlas) continue;
+    if (e.tex && labMat.map === e.tex) continue;        // まだ画面に貼ってある
+    if (e.tex) e.tex.dispose();
+    else e.promise.then(t => t && t.dispose());         // 読み込み中のものは届いてから
+    labCache.delete(k);
+  }
+  for (const [a, m] of models) {
+    if (keepModels.has(a)) continue;
+    scene.remove(m.root);
+    m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    for (const x of m.mats) x.dispose();
+    models.delete(a);
+  }
 }
 
 document.querySelectorAll('#atlas button').forEach(b => {

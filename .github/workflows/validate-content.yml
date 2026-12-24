@@ -37,8 +37,6 @@ jobs:
       - name: textlint
         run: npm run lint:text
 
-      # `astro check`（型チェック）はここに入れていない。
-      # 既存ファイルに 12 件の型エラーが残っており（atlas.astro 4 / calculator.ts 3 /
-      # gallery 3 / neurology.ts 2）、今入れると初日から常時赤になる。
-      # 赤いままの CI は誰も見なくなり、検証の仕組みごと死ぬ。
-      # 先に `npm run check` を緑にしてから、このステップを足すこと。
+      - name: Type check (astro check)
+        run: npm run check
+
