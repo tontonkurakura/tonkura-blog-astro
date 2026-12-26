@@ -16,7 +16,7 @@ jobs:
     steps:
       # fetch-depth は既定（shallow）でよい。HEAD の全ファイルは揃うので、
       # 履歴を引く必要はない。この repo は画像で 170MB 超あり、full history は無駄。
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v6
         with:

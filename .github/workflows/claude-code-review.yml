@@ -34,7 +34,7 @@ jobs:
     steps:
       # fetch-depth は既定（shallow）のまま。差分は `gh pr diff`（API 経由）で取る。
       # この repo は画像で 170MB 超あり、履歴を引くのは無駄。
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Run Claude Code Review
         id: claude-review
