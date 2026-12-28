@@ -16,6 +16,11 @@ const total = (await getCollection("neurology")).length;
 >
   <PageHeader title="神経内科ノート" meta={`${total} 本`} />
 
+  <a class="handbook-banner" href="/handbook/">
+    <span class="hb-title">脳神経内科リファレンス叢書（Neurology Atlas）を開く →</span>
+    <span class="hb-sub">体系的な専門書リーダー（C1〜C4・横断薬剤／知識アトラス・要点切替・赤シート・2疾患比較）</span>
+  </a>
+
   <div class="sections">
     {
       tree.map((section) => (
@@ -28,6 +33,30 @@ const total = (await getCollection("neurology")).length;
   </div>
 
   <style>
+    .handbook-banner {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      padding: 1rem 1.25rem;
+      margin-bottom: 2rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      text-decoration: none;
+      color: var(--fg);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .handbook-banner:hover {
+      border-color: var(--fg-muted);
+      background: color-mix(in srgb, var(--fg) 3%, transparent);
+    }
+    .hb-title {
+      font-weight: 600;
+      font-size: var(--step-0);
+    }
+    .hb-sub {
+      font-size: var(--step--1);
+      color: var(--fg-muted);
+    }
     .sections {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));

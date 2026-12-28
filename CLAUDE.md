@@ -33,6 +33,13 @@ Astro 4 時代のレガシーパスで、こちらは読まれない。作らな
 種別の表示名は Wiki / Neurology / Blog / Imaging である。`neurology` を Notes と呼ぶと
 入口の名前とぶつかるので、こちらは Neurology と出す。
 
+### `public/handbook/` は `neurology-notes/app` の生成物
+
+`/handbook/` の脳神経内科リファレンス叢書（Reading-First 専門書リーダー）は
+**`../neurology-notes/app`** でビルドしている。**ここでは編集しない。**
+ノートやリーダーを更新したら `npm run sync:handbook` で同期する（未査読ドラフトのため
+`noindex`＋`robots.txt` で検索除外している）。
+
 ### `public/brain-viewer/` は別リポジトリの生成物
 
 `/anatomical-atlas` の 3D ビューア（39MB）は **`~/dev/neuroatlas`** が作っている。
